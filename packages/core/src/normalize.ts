@@ -1,15 +1,16 @@
-import type { Edge, Port, Scenario, Status } from './schema.js'
+import type { Edge, Port, Scenario, Status, TableColumn } from './schema.js'
 import { DiagramSchema, type NodeEntry } from './schema.js'
 
 export interface FlatNode {
   id: string
   label: string
-  /** `undefined` for containers. */
+  /** Icon slug for a node or container heading. */
   type?: string
   kind?: string
   parent: string | null
   isGroup: boolean
   shape: 'icon' | 'card'
+  columns?: TableColumn[]
   domain?: string
   /** Outside the system being drawn — resolved, so a child of an external group carries it too. */
   external: boolean
@@ -169,6 +170,7 @@ export function normalize(input: unknown): Ir {
       type: entry.type,
       kind: entry.kind,
       shape: entry.shape ?? parsed.data.shape,
+      ...(entry.columns ? { columns: entry.columns } : {}),
       domain: entry.domain,
       parent: entry.parent ?? parent,
       isGroup,
@@ -225,6 +227,25 @@ export function normalize(input: unknown): Ir {
           nodeDetails('duplicate-port', node.id, 'ports'),
         )
       ports.add(port.id)
+    }
+    if (node.columns && node.isGroup) {
+      report(
+        `Group '${node.id}' cannot have table columns.`,
+        'Put columns on a table node inside the group.',
+        nodeDetails('table-on-group', node.id, 'columns'),
+      )
+    }
+    const columnNames = new Set<string>()
+    for (const [index, column] of (node.columns ?? []).entries()) {
+      if (columnNames.has(column.name)) {
+        const details = nodeDetails('duplicate-column', node.id, 'columns')
+        report(
+          `Duplicate column '${column.name}' on table '${node.id}'.`,
+          'Give each column on this table a unique name.',
+          { ...details, path: [...details.path, index, 'name'] },
+        )
+      }
+      columnNames.add(column.name)
     }
     if (node.collapsed !== undefined && !node.isGroup) {
       report(

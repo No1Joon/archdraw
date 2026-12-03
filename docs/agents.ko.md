@@ -23,6 +23,7 @@ cat diagram.yaml | npx archdraw - -o out.png -s 2
 npx archdraw diagram.yaml -o out.html         # 자족형 페이지 하나. 트래픽이 흐른다
 npx archdraw diagram.yaml -o out.svg          # 파일도 된다
 npx archdraw diagram.yaml                     # -o 생략 시 stdout 으로 SVG
+npx archdraw serve diagram.yaml --watch       # 저장할 때마다 로컬 미리보기 갱신
 ```
 
 `scenarios` 를 적으면 페이지에 상태마다 버튼이 하나씩 생긴다. 요소가 자기가 언제 살아 있는지 말한다 — 노드·엣지에 `when: [normal]`, 그 상태에서 죽은 노드에 `down: [cache-down]` — 아무 말도 안 하면 전부에서 살아 있다. 그래프는 모든 요소가 있는 채로 한 번만 배치하므로 버튼을 눌러도 그리는 것만 바뀌고 그림은 안 움직인다. 선언 안 된 이름을 쓰면 줄이 조용히 빠지는 게 아니라 오류다.
@@ -70,7 +71,7 @@ Unknown type 'lambdaa'.
 
 성공은 `{"version":1,"valid":true,"errors":[]}`다. 스키마·요소 참조·아이콘 검사 중 실패한 단계에서 독립 오류를 함께 반환한다. 보고된 경로를 고친 뒤 다시 검증한다. `path`는 원본 중첩·평면 입력의 경로이며 배열 인덱스는 0부터다. `elements`는 확인 가능한 노드·간선 ID이며 알 수 없으면 빈 배열이다. `hint`와 `suggestions`는 선택 필드다. YAML/JSON 문법 오류는 `parse-error`이며 가능하면 1부터 세는 `line`·`column`을 포함한다. 인자·파일 오류의 경로는 빈 배열이다. 아이콘 오타는 후보만 제안하고 자동 대체하지 않는다.
 
-오류 코드는 `parse-error`, `invalid-schema`, `duplicate-node`, `group-only-field`, `duplicate-port`, `unknown-parent`, `parent-cycle`, `unknown-node`, `unknown-port`, `duplicate-edge`, `duplicate-scenario`, `unknown-scenario`, `scenario-required`, `invalid-collapse`, `invalid-entry`, `invalid-back-edge`, `unknown-type`, `invalid-options`, `io-error`, 기타 `validation-error` / `invalid-diagram`이다. 문구 대신 `version`·`code`로 분기한다. 알 수 없는 플래그 등 Commander의 인자 파싱 오류는 기존 stderr 형식을 유지한다.
+오류 코드는 `parse-error`, `invalid-schema`, `duplicate-node`, `group-only-field`, `duplicate-port`, `duplicate-column`, `table-on-group`, `unknown-parent`, `parent-cycle`, `unknown-node`, `unknown-port`, `duplicate-edge`, `duplicate-scenario`, `unknown-scenario`, `scenario-required`, `invalid-collapse`, `invalid-entry`, `invalid-back-edge`, `unknown-type`, `invalid-options`, `io-error`, 기타 `validation-error` / `invalid-diagram`이다. 문구 대신 `version`·`code`로 분기한다. 알 수 없는 플래그 등 Commander의 인자 파싱 오류는 기존 stderr 형식을 유지한다.
 
 `--json`은 `--check`와 함께 쓰며 `--out`·`--diagnostics`와 조합할 수 없다. 품질 진단은 레이아웃을 계산하는 별도 보고서다. 입력 검증은 계약·참조를, 품질 진단은 렌더의 기하 정보를 검사한다. 둘 다 연결 의미나 아키텍처 설계 타당성을 보증하지 않는다.
 
@@ -94,7 +95,7 @@ Unknown type 'lambdaa'.
 
 ## 아이콘이 없는 구성요소
 
-`type` 을 생략하면 라벨 박스로 그려진다. 어느 팩에도 없는 사내 서비스 같은 것을 여기에 쓴다. 억지로 비슷한 아이콘을 붙이지 않는다.
+내부 서비스의 `type`을 생략하면 라벨 박스로 그려진다. 리프 노드에 `columns`를 적으면 DB 테이블로 그려진다. 노드의 `type`은 표 제목 옆 아이콘을, `columns[].type`은 컬럼의 자료형을 지정한다. 엣지에는 테이블 노드 ID를 쓴다. [DB 테이블 필드와 예제](./schema.ko.md#db-테이블)
 
 **플랫폼 위에서 도는 워크로드에는 그 플랫폼의 아이콘을 붙이지 않는다.** GKE 위의 서비스 셋은 GKE 셋이 아니고 ECS 위의 태스크 셋도 ECS 셋이 아니다 — 아이콘이 있다는 것이 그것을 쓸 이유가 되지는 않는다. 플랫폼은 그룹에 `kind` 와 `type` 으로 한 번만 얹고, 그 안의 서비스는 `type` 없이 둔다.
 
@@ -125,6 +126,10 @@ edges:
 ## 애니메이션 GIF 출력
 
 `archdraw diagram.yaml -o diagram.gif -s 2`로 README에 넣을 간선 흐름 애니메이션을 출력한다. 1.2초, 20 fps, 24프레임을 반복하며 번들 글꼴과 HTML의 테마, 시나리오, 포커스, 그룹 접기, 간선 애니메이션 규칙을 따른다. `-s`는 PNG와 GIF 모두에 적용한다. 브라우저나 ffmpeg 설치가 필요 없다. 프레임당 1,600만 픽셀, 한 변 65,535픽셀을 넘으면 `-s`를 낮추거나 `--focus`/`--collapse`로 줄인다. GIF에는 조작 버튼이 없으며 시나리오를 자동 전환하지 않는다.
+
+## 여러 다이어그램을 HTML 탭으로 묶기
+
+`archdraw tabs overview.yaml processing.yaml admin.json -o architecture.html --title "시스템 아키텍처"`를 실행하면 다이어그램마다 탭이 생기고, 결과를 오프라인 HTML 파일 하나로 열 수 있다. 첫 파일이 기본 탭이다. 인자 순서가 탭 순서이고, 각 다이어그램의 `title`이나 확장자를 뺀 파일명이 탭 이름이다. 각 파일의 `provider`를 사용한다. 클릭하거나 방향키를 눌러 탭을 바꾸고, 각 탭에서 버튼으로 확대·축소하거나 화면에 맞출 수 있다. `--theme dark`로 다크 테마를 적용할 수 있다. 합치기 전에 `archdraw <input> --check --json`으로 각 파일을 검증한다.
 
 ## 시나리오 집중 보기와 내보내기
 

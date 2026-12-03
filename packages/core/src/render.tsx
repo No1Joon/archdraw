@@ -24,7 +24,8 @@ import {
   TITLE_SIZE,
 } from './layout.js'
 import type { FlatNode, Ir } from './normalize.js'
-import type { Edge, Status } from './schema.js'
+import type { Edge, Status, TableColumn } from './schema.js'
+import { TABLE_ICON, TABLE_INSET, tableLayout } from './table.js'
 
 export interface Theme {
   background: string
@@ -597,6 +598,12 @@ function Node({
   const height = node.height ?? 0
   const asset = meta.type ? icons.resolve(meta.type) : undefined
 
+  if (meta.columns) {
+    return (
+      <DatabaseTable node={node} meta={meta} columns={meta.columns} asset={asset} theme={theme} />
+    )
+  }
+
   if (asset && meta.shape === 'card') {
     const lines = labelLines(meta.label)
     const top = height / 2 - ((lines.length - 1) * LINE_HEIGHT) / 2 + 4
@@ -698,6 +705,66 @@ function Node({
           carries a domain. */}
       {meta.status ? (
         <StatusBadge x={(width + mark) / 2} y={top} status={meta.status} theme={theme} />
+      ) : null}
+    </g>
+  )
+}
+
+function DatabaseTable({
+  node,
+  meta,
+  columns,
+  asset,
+  theme,
+}: {
+  node: ElkNode
+  meta: FlatNode
+  columns: TableColumn[]
+  asset?: ReturnType<IconResolver['resolve']>
+  theme: Theme
+}) {
+  const table = tableLayout(meta, columns, node.width)
+  const width = node.width ?? table.width
+  const height = node.height ?? table.height
+  return (
+    <g transform={`translate(${node.x ?? 0}, ${node.y ?? 0})`} {...nodeMarks(meta)}>
+      <rect
+        width={width}
+        height={height}
+        rx={8}
+        fill={theme.boxFill}
+        stroke={theme.groupStroke}
+        strokeWidth={1}
+      />
+      <path d={`M0 ${table.headerHeight}H${width}`} stroke={theme.groupStroke} />
+      {asset ? (
+        <svg
+          x={TABLE_INSET}
+          y={11}
+          width={TABLE_ICON}
+          height={TABLE_ICON}
+          viewBox={asset.viewBox}
+          style={asset.monochrome ? { color: theme.text } : undefined}
+          // Vendored SVG from the sync script, never user input.
+          dangerouslySetInnerHTML={{ __html: asset.content }}
+        />
+      ) : null}
+      {table.text().map(({ value, x, y, size, kind }) => (
+        <text
+          key={`${kind}-${y}`}
+          x={x}
+          y={y}
+          textAnchor={kind === 'type' ? 'end' : undefined}
+          xmlSpace="preserve"
+          fill={kind === 'key' || kind === 'type' ? theme.mutedText : theme.text}
+          fontSize={size}
+          fontWeight={kind === 'title' ? 600 : 400}
+        >
+          {value}
+        </text>
+      ))}
+      {meta.status ? (
+        <StatusBadge x={width - TABLE_INSET} y={21} status={meta.status} theme={theme} />
       ) : null}
     </g>
   )

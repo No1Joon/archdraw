@@ -31,6 +31,7 @@
 | `kind` | string | — | Names what a container is (`vpc`, `region`, `account`…). Pair it with `type` to put an icon in the header. It does not make a node a container |
 | `parent` | string \| null | — | The containing id, in the flat shape |
 | `shape` | `icon` \| `card` | — | This node's presentation. Overrides the diagram default |
+| `columns` | TableColumn[] | — | Draw this leaf node as a database table |
 | `domain` | string | — | The address this node answers on. Drawn small **above** the mark, so it does not blend into the service name |
 | `external` | boolean | — | This is outside the system being drawn. Everything inside a group marked so is too, unless it says otherwise. Only an animated HTML render uses it, to colour traffic arriving, staying and leaving |
 | `status` | `planned` \| `in_progress` \| `blocked` \| `done` \| `deployed` | — | How much of this is built. A group's own status, never its children's — a VM that exists deploys nothing |
@@ -48,9 +49,24 @@ A multi-line label mirrors how reference architectures write an identifier under
 - { id: cdn, type: cloudfront, label: "CloudFront\n(E3B54WIT00QZZG)\n(portal.example.com)" }
 ```
 
-With no `type`, a node is drawn as a **labelled box** — use it for third-party or self-hosted components that have no vendor icon.
+A node without `type` or `columns` is drawn as a **labelled box**.
 
 A node is a container if it has `children`, is listed under `groups`, or something names it as its `parent`. `kind` labels a container; it does not make one.
+
+### Database tables
+
+Add `columns` to a leaf node in either input form. The table uses `label` (or `id`) as its heading and shows one row per column in input order. It takes precedence over `shape`. An optional node `type` adds an icon to the heading.
+
+| Column field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | ✓ | Single-line name, unique within the table |
+| `type` | string | — | Single-line data type such as `uuid` or `numeric(12, 2)` |
+| `primaryKey` | boolean | — | Show `PK` when true |
+| `foreignKey` | boolean | — | Show `FK` when true |
+
+Supply at least one column. Both key flags can appear on the same row. Use table node IDs in `edges` and add a label such as `user_id = id` to identify the columns in a relationship.
+
+See [the database table example](../examples/database-tables.yaml).
 
 ## Edge
 

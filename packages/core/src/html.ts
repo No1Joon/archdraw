@@ -15,24 +15,32 @@ const stage = document.getElementById('stage')
 let art = stage.firstElementChild
 let k = 1, x = 0, y = 0, drag = null
 const apply = () => { art.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')' }
+const zoomControls = document.getElementById('zoom-controls')
 const fit = () => {
   const w = Number(art.getAttribute('width')), h = Number(art.getAttribute('height'))
   const top = (document.getElementById('scenes')?.offsetHeight || 0) + 24
-  const available = Math.max(1, innerHeight - top - 32)
+  const legend = document.getElementById('legend')
+  const bottom = zoomControls ? (legend?.offsetHeight || 0) + zoomControls.offsetHeight + 32 : 32
+  const available = Math.max(1, innerHeight - top - bottom)
   k = Math.min(document.getElementById('focus')?.checked ? 2 : 1, (innerWidth - 32) / w, available / h)
   x = (innerWidth - w * k) / 2
   y = top + (available - h * k) / 2
   apply()
 }
-stage.addEventListener('wheel', (e) => {
-  e.preventDefault()
-  const next = Math.min(8, Math.max(0.05, k * Math.exp(-e.deltaY / 400)))
-  // Hold the point under the cursor still, so zooming reads as moving closer to that spot.
-  x = e.clientX - ((e.clientX - x) / k) * next
-  y = e.clientY - ((e.clientY - y) / k) * next
+const zoomAt = (factor, cx, cy) => {
+  const next = Math.min(8, Math.max(0.05, k * factor))
+  x = cx - ((cx - x) / k) * next
+  y = cy - ((cy - y) / k) * next
   k = next
   apply()
+}
+stage.addEventListener('wheel', (e) => {
+  e.preventDefault()
+  zoomAt(Math.exp(-e.deltaY / 400), e.clientX, e.clientY)
 }, { passive: false })
+document.getElementById('zoom-in')?.addEventListener('click', () => zoomAt(1.25, innerWidth / 2, innerHeight / 2))
+document.getElementById('zoom-out')?.addEventListener('click', () => zoomAt(0.8, innerWidth / 2, innerHeight / 2))
+document.getElementById('zoom-fit')?.addEventListener('click', fit)
 stage.addEventListener('pointerdown', (e) => {
   drag = { x: e.clientX - x, y: e.clientY - y }
   stage.setPointerCapture(e.pointerId)
@@ -154,6 +162,22 @@ interface PageData {
   ir: Ir
   icons: IconPack
   options: ViewOptions
+  zoomControls?: boolean
+}
+
+const ZOOM_CONTROLS = `<div id="zoom-controls" role="group" aria-label="Diagram zoom">
+<button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+<button id="zoom-fit" type="button" aria-label="Fit diagram to view">Fit</button>
+<button id="zoom-in" type="button" aria-label="Zoom in">+</button></div>`
+
+function zoomStyles(theme: Theme): string {
+  return `#zoom-controls{position:fixed;left:12px;bottom:12px;display:flex;gap:2px;padding:2px;
+border:1px solid ${theme.groupStroke};border-radius:10px;background:${theme.background}}
+#zoom-controls button{min-width:44px;min-height:44px;padding:0 12px;border:0;border-radius:7px;cursor:pointer;
+font:inherit;font-size:1rem;color:${theme.text};background:transparent}
+#zoom-controls button:hover{background:${theme.groupFill}}
+#zoom-controls button:focus-visible{outline:2px solid ${theme.flow ?? theme.edge};outline-offset:-2px}
+@media(max-width:560px){#zoom-controls ~ #legend{left:12px;bottom:70px;flex-wrap:wrap}}`
 }
 
 function scenesHtml(scenarios: Scenario[], options: ViewOptions): string {
@@ -219,11 +243,12 @@ background:${theme.background};color:#cf222e;border:1px solid #cf222e}
 #scenes button[aria-pressed="true"]{background:${theme.flow ?? '#1f6feb'};border-color:${
     theme.flow ?? '#1f6feb'
   };color:#fff}
+${data?.zoomControls ? zoomStyles(theme) : ''}
 </style>
 </head>
 <body>
 <div id="stage">${svg}</div>
-<p id="hint">drag to pan · scroll to zoom · double-click to fit</p>
+${data?.zoomControls ? ZOOM_CONTROLS : '<p id="hint">drag to pan · scroll to zoom · double-click to fit</p>'}
 ${legend ? legendHtml(theme) : ''}
 ${interactive && data ? scenesHtml(scenarios, data.options) + groupsHtml(data.ir, data.options) : ''}
 <script id="views" type="application/json">${JSON.stringify(data ? { ...data, theme } : {}).replaceAll('<', '\\u003c')}</script>

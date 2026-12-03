@@ -23,6 +23,7 @@ cat diagram.yaml | npx archdraw - -o out.png -s 2
 npx archdraw diagram.yaml -o out.svg          # a file works too
 npx archdraw diagram.yaml -o out.html         # one self-contained page, with the traffic moving
 npx archdraw diagram.yaml                     # without -o, SVG goes to stdout
+npx archdraw serve diagram.yaml --watch       # redraw a local preview on save
 ```
 
 `.html` is the same drawing with dots travelling along every edge in the direction it points, and pan and zoom. It is one file with nothing to serve it from. Mark whatever the system does not own with `external: true` — on a node, or on the group that holds them all — and the traffic arriving from outside, staying inside, and leaving is drawn in three colours, with a legend. Say nothing and everything counts as inside, which is one colour and no legend.
@@ -70,7 +71,7 @@ A `type` that does not resolve is **never** replaced with a similar icon. A wron
 
 A valid report is `{"version":1,"valid":true,"errors":[]}`. Fix all reported errors and validate again. Schema, diagram reference and icon checks report independent errors within the first failing stage. `path` uses zero-based indices in the original nested or flat input. `elements` identifies a known node/edge; it may be empty when no element is known. `hint` and `suggestions` are optional. YAML/JSON syntax errors use `code: "parse-error"` and include one-based `line` and `column` when available. Argument and I/O errors have an empty path. Unknown icon types include candidates without substituting an icon.
 
-Codes are `parse-error`, `invalid-schema`, `duplicate-node`, `group-only-field`, `duplicate-port`, `unknown-parent`, `parent-cycle`, `unknown-node`, `unknown-port`, `duplicate-edge`, `duplicate-scenario`, `unknown-scenario`, `scenario-required`, `invalid-collapse`, `invalid-entry`, `invalid-back-edge`, `unknown-type`, `invalid-options`, `io-error`, and fallback `validation-error` / `invalid-diagram`. Branch on `version` and `code`, not message wording. Commander argument-parsing errors (such as an unknown flag) retain their normal stderr output.
+Codes are `parse-error`, `invalid-schema`, `duplicate-node`, `group-only-field`, `duplicate-port`, `duplicate-column`, `table-on-group`, `unknown-parent`, `parent-cycle`, `unknown-node`, `unknown-port`, `duplicate-edge`, `duplicate-scenario`, `unknown-scenario`, `scenario-required`, `invalid-collapse`, `invalid-entry`, `invalid-back-edge`, `unknown-type`, `invalid-options`, `io-error`, and fallback `validation-error` / `invalid-diagram`. Branch on `version` and `code`, not message wording. Commander argument-parsing errors (such as an unknown flag) retain their normal stderr output.
 
 `--json` requires `--check` and cannot be combined with `--out` or `--diagnostics`. Quality diagnostics require layout and use their separate report. Validation checks the input contract and references; quality diagnostics check rendering geometry. Neither proves that the architecture or its connections are semantically correct.
 
@@ -94,7 +95,7 @@ Pass several with commas, as in `-p aws,brands`. One diagram commonly holds both
 
 ## Components with no icon
 
-Omit `type` and the node is drawn as a labelled box. Use it for things none of the packs carry, such as an internal service. Do not force a vaguely similar icon onto it.
+Omit `type` to draw an internal service as a labelled box. Add `columns` to a leaf node to draw a database table. Node `type` selects a heading icon and `columns[].type` sets a column's data type. Use table node IDs in edges. [Database table fields and example](./schema.md#database-tables)
 
 **A workload takes no icon from the platform it runs on.** Three services on GKE are not three GKE, and three tasks on ECS are not three ECS — an icon that exists is not a reason to use it. Put the platform on the group once, as `kind` plus `type`, and leave the services inside it without a `type`.
 
@@ -124,6 +125,10 @@ edges:
 ## Animated GIF output
 
 `archdraw diagram.yaml -o diagram.gif -s 2` exports a looping edge-flow animation for README images. The cycle is 1.2 seconds, 24 frames at 20 fps. It uses bundled fonts and the same theme, scenario, focus, collapse and edge animation rules as HTML. `-s` applies to PNG and GIF. No browser or ffmpeg is needed. GIF frames are limited to 16 million pixels and 65,535 per side; reduce `-s` or use `--focus`/`--collapse` if exceeded. GIF has no interactive controls and does not switch scenarios automatically.
+
+## Multiple diagrams in one HTML
+
+`archdraw tabs overview.yaml processing.yaml admin.json -o architecture.html --title "System architecture"` embeds each diagram in a separate tab in a single offline HTML file. The first file opens by default. Argument order sets tab order, and each diagram's `title` or filename stem sets its tab label. Each file supplies its own `provider`. Switch tabs by clicking or using arrow keys. Each tab has zoom and Fit buttons. Use `--theme dark` for a dark viewer, and run `archdraw <input> --check --json` on each file to validate it before combining.
 
 ## Scenario focus and export
 

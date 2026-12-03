@@ -1,0 +1,26 @@
+title: 주문 서비스 데이터베이스
+provider: aws
+nodes:
+  - id: api
+    label: 주문 API
+groups:
+  - id: database
+    label: Amazon RDS for PostgreSQL
+    type: rds
+    children:
+      - id: orders
+        label: orders
+        columns:
+          - { name: id, type: uuid, primaryKey: true }
+          - { name: user_id, type: uuid, foreignKey: true }
+          - { name: total, type: 'numeric(12, 2)' }
+          - { name: created_at, type: timestamptz }
+      - id: users
+        label: users
+        columns:
+          - { name: id, type: uuid, primaryKey: true }
+          - { name: email, type: text }
+          - { name: created_at, type: timestamptz }
+edges:
+  - { from: api, to: orders, label: SQL }
+  - { from: orders, to: users, label: user_id = id }

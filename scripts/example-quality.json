@@ -10,6 +10,7 @@
   "cicd-gitops.yaml": {
     "edge-crossing edge:ecr->app-prod edge:gitops->argo-stg": 1
   },
+  "database-tables.yaml": {},
   "enterprise.yaml": {
     "edge-crossing edge:api-apne2->cache-apne2 edge:aurora-use1->aurora-apne2": 1,
     "edge-crossing edge:api-apne2->secrets edge:eks-use1->cw": 1,

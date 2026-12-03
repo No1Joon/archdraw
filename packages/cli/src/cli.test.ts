@@ -439,6 +439,72 @@ describe('an .html out path', () => {
   })
 })
 
+describe('archdraw tabs', () => {
+  it('embeds independent YAML and JSON diagrams in order with escaped labels', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'archdraw-tabs-'))
+    try {
+      const overview = join(dir, 'overview.yaml')
+      const processing = join(dir, 'processing.json')
+      const admin = join(dir, 'admin.yaml')
+      const out = join(dir, 'architecture.html')
+      writeFileSync(overview, `title: 'Overview "</script>"'\nnodes: [{ id: api }]`)
+      writeFileSync(processing, JSON.stringify({ nodes: [{ id: 'worker' }] }))
+      writeFileSync(admin, 'title: 관리자 화면\nnodes: [{ id: dashboard }]')
+      const result = run([
+        'tabs',
+        overview,
+        processing,
+        admin,
+        '--theme',
+        'dark',
+        '--title',
+        'System',
+        '-o',
+        out,
+      ])
+      expect(result.code, result.stderr).toBe(0)
+
+      const html = readFileSync(out, 'utf8')
+      expect(html).toContain('<title>System</title>')
+      expect(html).toContain('<h1>System</h1>')
+      expect(html).toContain('Overview &quot;&lt;/script&gt;&quot;')
+      expect(html).toMatch(/>processing<\/button>.*>관리자 화면<\/button>/s)
+      const data = html.match(
+        /<script type="application\/json" id="diagrams">(.*?)<\/script>/s,
+      )?.[1]
+      expect(data).not.toContain('<')
+      const pages = JSON.parse(data ?? '')
+      expect(pages).toEqual([
+        expect.stringContaining('data-node-id="api"'),
+        expect.stringContaining('data-node-id="worker"'),
+        expect.stringContaining('data-node-id="dashboard"'),
+      ])
+      expect(pages[0]).toContain('background:#0d1117')
+      expect(pages[0]).toContain('id="zoom-fit"')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('identifies a broken input without leaving a partial HTML file', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'archdraw-tabs-'))
+    try {
+      const overview = join(dir, 'overview.yaml')
+      const broken = join(dir, 'broken.yaml')
+      const out = join(dir, 'architecture.html')
+      writeFileSync(overview, 'nodes: [{ id: api }]')
+      writeFileSync(broken, 'nodes: [{ id: api, type: unknown-icon }]')
+      const result = run(['tabs', overview, broken, '-o', out])
+      expect(result.code).toBe(1)
+      expect(result.stderr).toContain('broken.yaml')
+      expect(result.stderr).toContain('unknown-icon')
+      expect(existsSync(out)).toBe(false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('animated GIF output', () => {
   it('does not animate an inactive edge with an automatically generated id', () => {
     const dir = mkdtempSync(join(tmpdir(), 'archdraw-gif-inactive-'))

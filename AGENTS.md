@@ -16,7 +16,7 @@ pnpm workspaces · tsdown(rolldown) · vitest · Biome · changesets. 개발 Nod
 - `pnpm icons:sync <aws|gcp> [--from <zip>]`: 공식 아이콘 배포본에서 아이콘 패키지 재생성
 - `pnpm changeset`: 변경마다 changeset 추가. 발행은 CI 몫이라 `pnpm release` 를 손으로 돌리지 않는다
 
-CLI 표면은 다섯이다 — `archdraw <input>` 렌더, `archdraw types <query>` 어휘 검색, `archdraw schema` 입력 계약 출력, `--check` 검증, `archdraw serve <file> --watch` 저장 시 다시 그리는 로컬 미리보기. 주 사용자는 YAML 을 쓰는 AI CLI 다.
+CLI는 `archdraw <input>`으로 렌더하고 `--check`로 검증한다. `archdraw types <query>`는 아이콘 어휘를 찾고 `archdraw schema`는 입력 계약을 출력한다. `archdraw serve <file> --watch`는 저장할 때 로컬 미리보기를 갱신한다. `archdraw tabs <input...> -o viewer.html`은 여러 다이어그램을 오프라인 HTML 하나로 묶는다. 주 사용자는 YAML을 쓰는 AI CLI다.
 
 ## Architecture
 
