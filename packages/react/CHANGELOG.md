@@ -1,5 +1,14 @@
 # @archdraw/react
 
+## 0.2.7
+
+### Patch Changes
+
+- 0854844: Render database table nodes with ordered columns, optional data types, and primary and foreign key markers in architecture diagrams.
+- Updated dependencies [0854844]
+- Updated dependencies [0854844]
+  - @archdraw/core@0.17.0
+
 ## 0.2.6
 
 ### Patch Changes

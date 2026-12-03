@@ -1,5 +1,12 @@
 # @archdraw/core
 
+## 0.17.0
+
+### Minor Changes
+
+- 0854844: Combine multiple YAML or JSON diagrams into one self-contained HTML page with the `archdraw tabs` command and use the viewer's zoom and fit buttons.
+- 0854844: Render database table nodes with ordered columns, optional data types, and primary and foreign key markers in architecture diagrams.
+
 ## 0.16.0
 
 ### Minor Changes
