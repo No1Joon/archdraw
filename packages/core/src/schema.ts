@@ -18,6 +18,27 @@ export const PortSchema = z
   })
   .strict()
 
+const ColumnText = z
+  .string()
+  .regex(/^[^\r\n\u2028\u2029]*\S[^\r\n\u2028\u2029]*$/u, 'Use non-blank text on one line')
+
+export const TableColumnSchema = z
+  .object({
+    name: ColumnText.describe('Non-blank, single-line column name. Unique within the table.'),
+    type: ColumnText.optional().describe(
+      'Data type shown beside the column name, such as uuid or numeric(12, 2). Use a single line.',
+    ),
+    primaryKey: z
+      .boolean()
+      .optional()
+      .describe('Show PK when true. May be combined with foreignKey.'),
+    foreignKey: z
+      .boolean()
+      .optional()
+      .describe('Show FK when true. Use an edge between table node IDs to draw the relationship.'),
+  })
+  .strict()
+
 /** A single entry in the flat form. Non-recursive: structured outputs reject recursion. */
 export const FlatNodeSchema = z
   .object({
@@ -25,12 +46,23 @@ export const FlatNodeSchema = z
     label: z.string().optional(),
     /** Present on containers (VPC, subnet, account, ...). May carry `type` for a header icon. */
     kind: z.string().optional(),
-    /** Provider service slug or alias, e.g. `ecs`, `s3`. Optional — without it a node is a labelled box. */
-    type: z.string().optional(),
+    type: z
+      .string()
+      .optional()
+      .describe(
+        'Icon slug or alias from archdraw types. Adds a heading icon to a group or database table.',
+      ),
     /** id of the containing group, or null/omitted for top level. */
     parent: z.string().nullish(),
     /** `icon` puts the label under the mark (AWS style); `card` puts it beside (GCP style). */
     shape: z.enum(['icon', 'card']).optional(),
+    columns: z
+      .array(TableColumnSchema)
+      .min(1)
+      .optional()
+      .describe(
+        'Draw this leaf node as a database table with one row per column in input order. The heading uses label or id. This presentation overrides shape.',
+      ),
     /** Address this node answers on. Drawn above the mark, apart from the service name. */
     domain: z.string().optional(),
     /** Outside the system being drawn. Everything inside a group marked this way is too. */
@@ -149,4 +181,5 @@ export type FlatDiagram = z.infer<typeof FlatDiagramSchema>
 export type Edge = z.infer<typeof EdgeSchema>
 export type Status = z.infer<typeof StatusSchema>
 export type Port = z.infer<typeof PortSchema>
+export type TableColumn = z.infer<typeof TableColumnSchema>
 export type Scenario = z.infer<typeof ScenarioSchema>

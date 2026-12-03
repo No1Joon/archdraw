@@ -24,17 +24,21 @@ cat diagram.yaml | npx archdraw - -o out.png -s 2   # 3. draw
 
 ```
 archdraw <input> [-o out] [-p aws,brands] [--theme dark]   # `-` reads stdin. without -o, SVG goes to stdout
-archdraw <input> --check                                   # validate only
-archdraw types <query...> [-p aws,brands]                  # search types; several queries in one run
+archdraw <input> --check [--json]                          # validate only
+archdraw types <query...> [-p aws,brands] [--json]          # search types in one run
 archdraw schema [--flat]                                   # input contract as JSON Schema
+archdraw tabs <input...> -o architecture.html              # one HTML viewer with independent diagrams
+archdraw serve <file> --watch [--port 4173]                 # preview and redraw on save
 ```
 
 `-o` ending in `.png` rasterises, `.gif` is a looping animation, `.html` is an interactive viewer, anything else is SVG. `-s` is the PNG/GIF scale (0–10, default 2). `--theme` is `light` or `dark`.
 
+`serve` takes a YAML or JSON file. It binds to `127.0.0.1`, and `--port 0` lets the OS choose a free port. With `--watch` the viewer redraws on save. If a save is invalid, the viewer reports the error and keeps the last valid drawing.
+
 ## Rules
 
 - **Never guess a `type`.** Run `archdraw types <query...>` first, and pass every type the diagram needs in one run — each match is listed under a `# query` heading. An unresolved type is an error with candidates attached, never a silent substitution — a wrong icon rendered as though it were right makes the diagram lie.
-- **A component with no icon takes no `type`.** It renders as a labelled box, which is correct. Do not force a vaguely similar icon onto it.
+- **Omit `type` for a plain labelled box.** Use it for components such as internal services.
 - **A workload takes no icon from the platform it runs on.** Three services on GKE are not three GKE, and three tasks on ECS are not three ECS. Put the platform on the group once, as `kind` plus `type`, and leave the services inside it without a `type`.
 - **`kind` names a container, it does not make one.** What holds something is a container: an entry with `children`, one listed under `groups`, or one another entry points `parent` at. `kind` says what that container is (`vpc`, `region`, `account`, the platform a group runs on); what a node *is* goes in `type`.
 - **A product and its managed service are different icons.** The deployment decides — self-hosted takes the product's mark from `brands`, a managed offering takes the vendor pack's. `redis` is not `amazon-elasticache`; `postgresql` is not `amazon-rds`.
@@ -83,9 +87,38 @@ npx archdraw diagram.yaml -o out.png
 
 Full documentation: https://github.com/No1Joon/archdraw
 
+## Database tables
+
+Use `columns` on a leaf node in either the nested or flat input form. Supply at least one row with a non-blank, single-line `name` unique within that table. Rows follow input order. Optional `columns[].type` is the data type. Optional node `type` is an icon slug for the table heading. The heading uses `label` or falls back to `id`. `primaryKey: true` shows PK and `foreignKey: true` shows FK. Both flags can be true on a row.
+
+```yaml
+nodes:
+  - id: orders
+    columns:
+      - { name: id, type: uuid, primaryKey: true }
+      - { name: user_id, type: uuid, foreignKey: true }
+  - id: users
+    columns:
+      - { name: id, type: uuid, primaryKey: true }
+edges:
+  - { from: orders, to: users, label: user_id = id }
+```
+
+Use table node IDs for edge endpoints and an edge label to identify the related columns. To show multiple tables inside one database, put their nodes under a group with `children` or reference that group with `parent`. When running `--check --json`, use the reported path to fix `duplicate-column` (a repeated name) or `table-on-group` (columns declared on a group).
+
 ## Animated GIF output
 
 `archdraw diagram.yaml -o diagram.gif -s 2` exports a looping edge-flow animation for README images. The cycle is 1.2 seconds, 24 frames at 20 fps. It uses bundled fonts and the same theme, scenario, focus, collapse and edge animation rules as HTML. `-s` applies to PNG and GIF. No browser or ffmpeg is needed. GIF frames are limited to 16 million pixels and 65,535 per side; reduce `-s` or use `--focus`/`--collapse` if exceeded. GIF has no interactive controls and does not switch scenarios automatically.
+
+## Multiple diagrams in one HTML
+
+```sh
+archdraw tabs overview.yaml processing.yaml admin.json -o architecture.html --title "System architecture"
+```
+
+Pass one YAML or JSON diagram file per tab, in display order. The first file opens by default. Each tab uses that diagram's `title` or the filename without its extension, and each file supplies its own icon `provider`. `--title` sets the page heading and `--theme dark` applies dark mode to the whole output. Open the resulting file directly in a browser. It embeds every diagram and works offline. Switch tabs by clicking or using the left and right arrow keys. Each tab has zoom and Fit buttons.
+
+Validate inputs individually with `archdraw <input> --check --json`. Each file follows `archdraw schema`. Use `scenarios` within a file for different states of that diagram.
 
 ## Scenario focus and export
 

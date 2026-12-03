@@ -3,6 +3,7 @@ import ELK from 'elkjs/lib/elk.bundled.js'
 import { alignEntryPorts, clearReturnLabels, routeBackEdges } from './back-routes.js'
 import { fold, rowLength, simplify } from './fold.js'
 import type { FlatNode, Ir, IrEdge } from './normalize.js'
+import { tableLayout } from './table.js'
 
 /** The icon is the node; one constant sizes both. */
 export const ICON_SIZE = 64
@@ -200,6 +201,10 @@ export async function layout(ir: Ir): Promise<ElkNode> {
           }
         }
         if (!node.isGroup) {
+          if (node.columns) {
+            const { width, height } = tableLayout(node, node.columns)
+            return { id: node.id, width, height }
+          }
           if (node.type && node.shape === 'card') {
             const lines = labelLines(node.label)
             return {

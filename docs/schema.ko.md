@@ -31,6 +31,7 @@
 | `kind` | string | — | 컨테이너가 무엇인지 이름 붙인다(`vpc`, `region`, `account`...). `type` 을 함께 줘 헤더에 아이콘을 붙일 수 있다. 노드를 컨테이너로 만들지는 않는다 |
 | `parent` | string \| null | — | 평면 형에서 상위 컨테이너 id |
 | `shape` | `icon` \| `card` | — | 이 노드의 표현. 다이어그램 기본값을 덮어쓴다 |
+| `columns` | TableColumn[] | — | 이 리프 노드를 DB 테이블로 그린다 |
 | `domain` | string | — | 이 노드가 응답하는 주소. 마크 **위**에 작게 그려져 서비스 이름과 섞이지 않는다 |
 | `external` | boolean | — | 그리는 시스템 바깥의 것. 이렇게 표시한 그룹 안은 스스로 달리 말하지 않는 한 전부 바깥이다. 애니메이션 HTML 렌더에서만 쓰여 들어오는·머무는·나가는 트래픽의 색을 가른다 |
 | `status` | `planned` \| `in_progress` \| `blocked` \| `done` \| `deployed` | — | 얼마나 만들어졌는지. 그룹 자신의 상태이고 자식에게 내려가지 않는다 — VM 이 있다고 그 안의 것이 배포된 것은 아니다 |
@@ -48,9 +49,24 @@
 - { id: cdn, type: cloudfront, label: "CloudFront\n(E3B54WIT00QZZG)\n(portal.example.com)" }
 ```
 
-`type` 이 없으면 **라벨 박스**로 그려진다 — 벤더 아이콘이 없는 서드파티·자체호스팅 구성요소를 표현할 때 쓴다.
+`type`과 `columns`가 없는 노드는 **라벨 박스**로 그린다.
 
 `children` 이 있거나, `groups` 에 있거나, 무언가가 `parent` 로 가리키면 컨테이너다. `kind` 는 컨테이너에 이름을 붙일 뿐 컨테이너로 만들지 않는다.
+
+### DB 테이블
+
+중첩 형과 평면 형의 리프 노드에 `columns`를 사용할 수 있다. 표 제목은 `label`(생략 시 `id`)을 쓰고 컬럼은 입력 순서대로 한 행씩 표시한다. `columns`가 있으면 `shape`보다 우선하며, 노드에 `type`을 넣으면 제목 옆에 아이콘이 붙는다.
+
+| 컬럼 필드 | 타입 | 필수 | 설명 |
+|---|---|---|---|
+| `name` | string | ✓ | 한 줄로 적으며 같은 테이블에서 유일해야 하는 컬럼명 |
+| `type` | string | — | `uuid`, `numeric(12, 2)` 같은 한 줄 자료형 |
+| `primaryKey` | boolean | — | `true`면 `PK` 표시 |
+| `foreignKey` | boolean | — | `true`면 `FK` 표시 |
+
+컬럼은 하나 이상 필요하며 같은 행에 두 키를 함께 표시할 수 있다. `edges`의 끝점에는 테이블 노드 ID를 쓰고, 관계에 쓰이는 컬럼은 `user_id = id`처럼 엣지 라벨로 적을 수 있다.
+
+[DB 테이블 예제](../examples/database-tables.yaml)를 참고한다.
 
 ## Edge
 

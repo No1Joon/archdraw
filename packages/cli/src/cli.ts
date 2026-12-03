@@ -231,6 +231,41 @@ program
     }, options.json)
   })
 
+program
+  .command('tabs')
+  .description('Combine diagram files into one offline HTML viewer with tabs.')
+  .argument('<input...>', 'YAML or JSON files, in tab order')
+  .option('-o, --out <file>', 'write to an .html file; defaults to stdout')
+  .option('--title <text>', 'heading of the HTML page', 'Architecture diagrams')
+  .option('--theme <name>', 'palette to draw with (light, dark)', 'light')
+  .action(async (inputs: string[], options) => {
+    await run(async () => {
+      if (options.out && extname(options.out).toLowerCase() !== '.html') {
+        throw new Error('Choose an .html output file for tabs.')
+      }
+      if (options.out && inputs.some((input) => resolve(input) === resolve(options.out))) {
+        throw new Error('The tabs output file must differ from every input file.')
+      }
+      const theme = await themeFor(options.theme)
+      const { parse, normalize, renderToHtml } = await import('@archdraw/core')
+      const { tabsPage } = await import('./tabs.js')
+      const tabs = []
+      for (const input of inputs) {
+        try {
+          const document = parse(readFileSync(input, 'utf8'))
+          const ir = normalize(document)
+          const label = ir.title?.trim() || basename(input, extname(input))
+          const icons = await iconsFor(ir.provider)
+          const html = await renderToHtml(document, { icons, theme, zoomControls: true })
+          tabs.push({ label, html })
+        } catch (error) {
+          throw new Error(`${input}: ${error instanceof Error ? error.message : String(error)}`)
+        }
+      }
+      await write(tabsPage(tabs, options.title, theme), options.out, 1)
+    })
+  })
+
 /** Nothing is drawn until the file first parses; this page waits for that and shows why not. */
 const WAITING = `<!doctype html>
 <meta charset="utf-8">

@@ -17,6 +17,7 @@ import {
   NODE_LABEL_SIZE,
 } from './layout.js'
 import type { Ir } from './normalize.js'
+import { tableLayout } from './table.js'
 
 export interface Point {
   x: number
@@ -220,6 +221,19 @@ export function diagnose(ir: Ir, root: ElkNode): QualityReport {
           header,
         )
         walk(child, x, y, bounds)
+      } else if (meta.columns) {
+        for (const line of tableLayout(meta, meta.columns, width).text()) {
+          labels.push({
+            element,
+            container: bounds,
+            bounds: {
+              x: x + line.x - (line.kind === 'type' ? line.width : 0),
+              y: y + line.y - line.size,
+              width: line.width,
+              height: line.size + 3,
+            },
+          })
+        }
       } else {
         const lines = labelLines(meta.label).length
         if (meta.type && meta.shape === 'icon') {

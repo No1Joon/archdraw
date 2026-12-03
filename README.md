@@ -31,7 +31,7 @@ edges:
 YAML
 ```
 
-A node with a `type` is drawn as a vendor icon; one without is drawn as a labelled box — so a third party with no icon still makes it into the picture.
+Use `type` for a vendor icon, or omit it for a labelled box. Add `columns` to draw a database table with data types and key markers. [Database table example](./examples/database-tables.yaml)
 
 ## CLI
 
@@ -43,6 +43,7 @@ archdraw <input> --check                                  # validate only. exits
 archdraw <input> --check --json                           # validation report for automation
 archdraw types <query> [-p aws,brands]                    # search the types you can use
 archdraw schema [--flat]                                  # print the input contract as JSON Schema
+archdraw tabs <input...> -o architecture.html            # combine diagrams in one tabbed HTML file
 archdraw serve <file> --watch [--port 4173]               # a live page that redraws on save
 ```
 

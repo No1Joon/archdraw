@@ -31,7 +31,7 @@ edges:
 YAML
 ```
 
-`type` 이 있는 노드는 벤더 아이콘으로, 없는 노드는 라벨 상자로 그려진다 — 아이콘이 없는 서드파티도 그림에서 빠지지 않는다.
+`type`을 쓰면 벤더 아이콘을, 생략하면 라벨 상자를 그린다. `columns`를 적으면 자료형과 키가 있는 DB 테이블을 그릴 수 있다. [DB 테이블 예제](./examples/database-tables.yaml)
 
 ## CLI
 
@@ -43,6 +43,7 @@ archdraw <input> --check                                  # 검증만. 실패 �
 archdraw <input> --check --json                           # 자동화용 검증 보고서
 archdraw types <query> [-p aws,brands]                    # 쓸 수 있는 type 검색
 archdraw schema [--flat]                                  # 입력 계약을 JSON Schema 로
+archdraw tabs <input...> -o architecture.html            # 여러 다이어그램을 한 HTML의 탭으로
 archdraw serve <file> --watch [--port 4173]               # 저장할 때마다 다시 그리는 미리보기
 ```
 

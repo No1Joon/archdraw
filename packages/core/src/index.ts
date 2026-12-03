@@ -23,7 +23,14 @@ export type { DiagramIssue, FlatNode, Ir, IrEdge } from './normalize.js'
 export { DiagramError, normalize } from './normalize.js'
 export type { DiagramProps, Theme } from './render.js'
 export { Diagram, darkTheme, defaultTheme } from './render.js'
-export type { Diagram as DiagramInput, Edge, FlatDiagram, NodeEntry, Port } from './schema.js'
+export type {
+  Diagram as DiagramInput,
+  Edge,
+  FlatDiagram,
+  NodeEntry,
+  Port,
+  TableColumn,
+} from './schema.js'
 export {
   DiagramSchema,
   EdgeSchema,
@@ -31,6 +38,7 @@ export {
   FlatNodeSchema,
   NodeEntrySchema,
   PortSchema,
+  TableColumnSchema,
   toJsonSchema,
 } from './schema.js'
 export type { ViewOptions } from './view.js'
@@ -44,6 +52,8 @@ export interface RenderOptions extends ViewOptions {
   onLayout?: (ir: Ir, root: ElkNode) => void
   /** HTML only: the page follows `archdraw serve`, reloading on a redraw and keeping its view. */
   live?: boolean
+  /** HTML only: show buttons to zoom and fit the drawing. */
+  zoomControls?: boolean
 }
 
 function toResolver(icons: RenderOptions['icons']): IconResolver {
@@ -84,6 +94,7 @@ export async function renderToHtml(
       ir: full,
       icons,
       options: { scenario: options.scenario, focus: options.focus, collapsed: options.collapsed },
+      zoomControls: options.zoomControls,
     },
   )
 }
