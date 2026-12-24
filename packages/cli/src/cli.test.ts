@@ -856,3 +856,30 @@ describe('quality report output', () => {
     )
   })
 })
+
+it('ships usable design examples and rejects arbitrary filenames', () => {
+  expect(run(['guide', 'sequence']).stdout).toContain('booking-sequence')
+  const sample = run(['examples', 'booking-sequence'])
+  expect(sample.stdout).toContain('diagram: sequence')
+  expect(run(['-', '--check'], sample.stdout).code).toBe(0)
+  expect(run(['examples', '../package']).code).toBe(1)
+})
+it('imports HTTP operations and local model references without fetching remote files', () => {
+  const api = `openapi: 3.0.3
+info: {title: Booking}
+paths: {/orders: {get: {responses: {'200': {description: OK}}}}}
+components:
+  schemas:
+    User: {properties: {id: {type: string}}}
+    Order: {properties: {user: {$ref: '#/components/schemas/User'}}}
+`
+  expect(run(['import', '-'], api).stdout).toContain('/orders')
+  const models = run(['import', '-', '--models'], api)
+  expect(JSON.parse(models.stdout).edges).toEqual([{ from: 'model1', to: 'model0', label: 'user' }])
+  expect(
+    run(
+      ['import', '-', '--models'],
+      api.replace('#/components/schemas/User', 'https://example.org/model'),
+    ).code,
+  ).toBe(1)
+})

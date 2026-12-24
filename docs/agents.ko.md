@@ -6,6 +6,12 @@ archdraw 는 LLM 을 호출하지 않는다. **에이전트가 YAML 을 쓰고 a
 
 Node.js 22.23.5 이상(22.x), 24.22.3 이상(24.x), 26.13.1 이상(26.x)이 필요하다.
 
+그리기 전에 `archdraw guide`로 관점을 선택하고 `archdraw examples booking-sequence`로 원본을 확인한다. 그룹에는 `stage`, 연결에는 문자열 `step`과 `note`, 문서에는 `legend`를 쓴다.
+
+## 그리기 전
+
+[설계 질문](./design.ko.md)을 고르고 범위와 독자를 정한다. 책임별로 그룹을 나누고 사용자 요청은 1, 2, 주기 작업은 S1, S2로 표시한다. 선 의미와 실패 경로를 설명하고 미확인 처리량은 추측하지 않는다.
+
 ## 3단계
 
 ```bash
@@ -168,3 +174,7 @@ CLI는 `--collapse all`, `--collapse project,other`, `--expand-all`을 제공한
 최상위·그룹 `entry`는 직접 자식이어야 하며 배치만 안내한다. 진행 간선은 `layout: forward`, 같은 부모 안의 반복·수정 간선은 `layout: back`으로 줄 접기 이후 외곽 복귀선을 쓴다. 복귀선은 그룹 경계를 넘거나 이름 있는 포트를 사용할 수 없으므로 명시적인 경계 연결 단계를 쓴다. WEST·NORTH 포트에서 그룹 진입점으로 향하는 내부 간선은 진입점에 일직선으로 맞춘다. 실제 연결은 유지하며 교차가 모두 없어짐을 보장하지 않는다.
 
 HTML·GIF에서 정적 워크플로는 문서에 `animation: none`을 쓴다. 명시적인 간선 `animation: flow`가 우선한다. 문서가 `flow`여도 planned·blocked 간선은 직접 `flow`를 쓰기 전까지 정지한다. 문서에서 생략하면 기존 기본값을 따른다. `--diagnostics`는 공통 끝점 구간을 제외한 줄 접기 평행 중첩선을 `edge-overlap`으로 보고한다. 검증에는 `invalid-entry`·`invalid-back-edge`, 실제 배치 실패에는 `routing-failed`가 추가될 수 있다.
+
+## OpenAPI에서 시작하기
+
+`archdraw import openapi.yaml | archdraw - -o api.png`는 OpenAPI 3의 인라인 HTTP 작업을 응답 코드별로 나누고 요청·응답 미디어 타입과 스키마를 표시한다. `--models`는 모델 속성과 로컬 참조를 그린다. 배열, 중첩 객체, `allOf`·`oneOf`·`anyOf`를 기호로 요약하며 스키마 중첩은 16단계까지 허용한다. 외부 파일을 읽거나 DB 키를 추론하지 않는다.

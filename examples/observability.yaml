@@ -1,0 +1,15 @@
+diagram: flow
+title: 요청 지연의 원인 추적
+nodes:
+  - {id: service, label: "예매 API"}
+  - {id: collector, label: "수집기"}
+  - {id: logs, label: "로그"}
+  - {id: metrics, label: "메트릭"}
+  - {id: traces, label: "트레이스"}
+  - {id: alert, label: "호출 담당자"}
+edges:
+  - {from: service, to: collector, step: "1", label: "계측"}
+  - {from: collector, to: logs, step: "2", label: "오류 정보"}
+  - {from: collector, to: traces, step: "3", label: "구간별 시간"}
+  - {from: collector, to: metrics, step: "4", label: "지연 분포"}
+  - {from: metrics, to: alert, step: "5", label: "지연 목표 초과", note: "담당자는 느린 트레이스와 같은 요청 ID의 로그를 대조한다. 인증 값은 기록하지 않는다."}

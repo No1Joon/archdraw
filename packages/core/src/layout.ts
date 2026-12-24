@@ -3,7 +3,7 @@ import ELK from 'elkjs/lib/elk.bundled.js'
 import { alignEntryPorts, clearReturnLabels, routeBackEdges } from './back-routes.js'
 import { fold, rowLength, simplify } from './fold.js'
 import type { FlatNode, Ir, IrEdge } from './normalize.js'
-import { tableLayout } from './table.js'
+import { ROW_HEIGHT, tableLayout } from './table.js'
 
 /** The icon is the node; one constant sizes both. */
 export const ICON_SIZE = 64
@@ -81,6 +81,7 @@ interface Arranged {
 
 /** Runs ELK over the flat IR. Group nesting becomes ELK compound nodes. */
 export async function layout(ir: Ir): Promise<ElkNode> {
+  if (ir.diagram === 'sequence') return sequenceLayout(ir)
   const childrenOf = new Map<string | null, typeof ir.nodes>()
   for (const node of ir.nodes) {
     const list = childrenOf.get(node.parent) ?? []
@@ -142,6 +143,27 @@ export async function layout(ir: Ir): Promise<ElkNode> {
         ]
       : []
 
+  const columnPorts = new Map<string, ElkPort[]>()
+  function endpoint(id: string, column: string | undefined, side: 'EAST' | 'WEST') {
+    const node = byId.get(id)
+    if (!column || !node?.columns) return id
+    const ref = id + '>' + side + ':' + node.columns.findIndex((c) => c.name === column)
+    const ports = columnPorts.get(id) ?? []
+    if (!ports.some((port) => port.id === ref)) {
+      const table = tableLayout(node, node.columns)
+      const row = node.columns.findIndex((c) => c.name === column)
+      ports.push({
+        id: ref,
+        x: side === 'EAST' ? table.width : 0,
+        y: table.headerHeight + (row + 0.5) * ROW_HEIGHT,
+        width: 0,
+        height: 0,
+        layoutOptions: { 'elk.port.side': side },
+      })
+      columnPorts.set(id, ports)
+    }
+    return ref
+  }
   const edgesOf = new Map<string | null, ElkExtendedEdge[]>()
   ir.edges.forEach((edge, index) => {
     if (edge.layout === 'back') return
@@ -150,8 +172,8 @@ export async function layout(ir: Ir): Promise<ElkNode> {
     const list = edgesOf.get(lca) ?? []
     list.push({
       id: `e${index}`,
-      sources: [edge.from],
-      targets: [edge.to],
+      sources: [endpoint(edge.from, edge.fromColumn, 'EAST')],
+      targets: [endpoint(edge.to, edge.toColumn, 'WEST')],
       labels: labelsOf(edge),
       ...(edge.layout === 'forward'
         ? { layoutOptions: { 'elk.layered.priority.direction': '100' } }
@@ -201,9 +223,15 @@ export async function layout(ir: Ir): Promise<ElkNode> {
           }
         }
         if (!node.isGroup) {
-          if (node.columns) {
-            const { width, height } = tableLayout(node, node.columns)
-            return { id: node.id, width, height }
+          if (node.columns || node.table) {
+            const { width, height } = tableLayout(node, node.columns ?? [])
+            const ports = columnPorts.get(node.id)
+            return {
+              id: node.id,
+              width,
+              height,
+              ...(ports ? { ports, layoutOptions: { 'elk.portConstraints': 'FIXED_POS' } } : {}),
+            }
           }
           if (node.type && node.shape === 'card') {
             const lines = labelLines(node.label)
@@ -214,10 +242,24 @@ export async function layout(ir: Ir): Promise<ElkNode> {
             }
           }
           if (!node.type) {
+            const oval = ir.diagram === 'use-case' && node.parent
+            const space = oval ? 1.45 : 1
             return {
               id: node.id,
-              width: Math.max(ICON_SIZE, labelWidth(node.label, NODE_LABEL_SIZE) + BOX_PADDING * 2),
-              height: BOX_HEIGHT + (labelLines(node.label).length - 1) * LINE_HEIGHT,
+              width: Math.ceil(
+                space *
+                  Math.max(
+                    ICON_SIZE,
+                    node.callout ? labelWidth(node.callout, 14) + 40 : 0,
+                    labelWidth(node.label, NODE_LABEL_SIZE) + BOX_PADDING * 2,
+                  ),
+              ),
+              height: Math.ceil(
+                space *
+                  (BOX_HEIGHT +
+                    (node.callout ? 34 : 0) +
+                    (labelLines(node.label).length - 1) * LINE_HEIGHT),
+              ),
             }
           }
           return {
@@ -350,7 +392,11 @@ export async function layout(ir: Ir): Promise<ElkNode> {
       const ends = (['from', 'to'] as const).map((end) => {
         const id = edge[end]
         const port = edge[end === 'from' ? 'fromPort' : 'toPort']
-        const ref = port ? namedPort(id, port) : id
+        const ref = port
+          ? namedPort(id, port)
+          : end === 'from'
+            ? endpoint(id, edge.fromColumn, 'EAST')
+            : endpoint(id, edge.toColumn, 'WEST')
         if (container !== null && (id === container || !within(id, container))) {
           return {
             ref: id === container && port ? ref : portName(container, index),
@@ -798,6 +844,8 @@ export function detours(ir: Ir, root: ElkNode, threshold = DETOUR_RATIO): Detour
   for (const edge of collect(root)) {
     const source = ir.edges[Number(edge.id.slice(1))]
     if (!source) continue
+    // A sequence self-call deliberately returns to its own lifeline.
+    if (ir.diagram === 'sequence' && source.from === source.to) continue
     for (const section of edge.sections ?? []) {
       let routed = 0
       let previous = section.startPoint
@@ -825,4 +873,78 @@ export function detours(ir: Ir, root: ElkNode, threshold = DETOUR_RATIO): Detour
     }
   }
   return found.sort((a, b) => b.ratio - a.ratio)
+}
+
+function sequenceLayout(ir: Ir): ElkNode {
+  const box = ir.nodes.reduce(
+    (width, node) => Math.max(width, labelWidth(node.label, NODE_LABEL_SIZE) + 48),
+    120,
+  )
+  const pitch = ir.edges.reduce(
+    (gap, edge) => Math.max(gap, labelWidth(edge.label ?? '', EDGE_LABEL_SIZE) + 64),
+    box + 44,
+  )
+  const positions = new Map<string, number>()
+  const children = ir.nodes.map(({ id }, i) => {
+    const x = 24 + i * pitch
+    positions.set(id, x + box / 2)
+    return { id, x, y: 16, width: box, height: BOX_HEIGHT }
+  })
+  let cursor = 110
+  let right = 48 + box + Math.max(0, children.length - 1) * pitch
+  const edges = ir.edges.map(({ from, to, label, fragment }, i) => {
+    const a = positions.get(from) ?? 0
+    const b = positions.get(to) ?? 0
+    const previous = ir.edges[i - 1]?.fragment
+    if (
+      fragment &&
+      (fragment.kind !== previous?.kind || fragment.condition !== previous?.condition)
+    ) {
+      cursor += 42
+      right = Math.max(right, labelWidth(fragment.condition, 14) + 130)
+    }
+    const self = from === to
+    const y = cursor
+    cursor += self ? 90 : 60
+    const width = labelWidth(label ?? '', EDGE_LABEL_SIZE)
+    if (self) right = Math.max(right, a + width + 64, a + 100)
+    return {
+      id: 'e' + i,
+      sources: [from],
+      targets: [to],
+      sections: [
+        {
+          id: 's' + i,
+          startPoint: { x: a, y },
+          ...(self
+            ? {
+                bendPoints: [
+                  { x: a + 52, y },
+                  { x: a + 52, y: y + 28 },
+                ],
+              }
+            : {}),
+          endPoint: { x: b, y: self ? y + 28 : y },
+        },
+      ],
+      labels: label
+        ? [
+            {
+              text: label,
+              x: self ? a + 12 : a + (Math.sign(b - a) * pitch) / 2 - width / 2,
+              y: y - EDGE_LABEL_SIZE - 10,
+              width,
+              height: EDGE_LABEL_SIZE + 4,
+            },
+          ]
+        : [],
+    }
+  })
+  return {
+    id: 'root',
+    width: right,
+    height: cursor - 14,
+    children,
+    edges,
+  }
 }

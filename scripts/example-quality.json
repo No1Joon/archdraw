@@ -5,8 +5,12 @@
     "edge-crossing edge:dq->emr edge:mwaa->clean": 1,
     "edge-crossing edge:mwaa->clean edge:mwaa->dbt": 1
   },
+  "booking-sequence.yaml": {},
+  "booking-state.yaml": {},
+  "booking-use-case.yaml": {},
   "build-status.yaml": {},
   "cache-failover.yaml": {},
+  "chat.yaml": {},
   "cicd-gitops.yaml": {
     "edge-crossing edge:ecr->app-prod edge:gitops->argo-stg": 1
   },
@@ -39,14 +43,23 @@
   "iot-telemetry.yaml": {},
   "jamstack-edge.yaml": {},
   "k8s-onprem.yaml": {},
+  "login.yaml": {},
   "ml-platform.yaml": {
     "edge-crossing edge:app->api edge:fs->cache": 1
   },
   "multicloud.yaml": {
     "edge-crossing edge:dns->r53 edge:okta->looker": 1
   },
+  "notifications.yaml": {},
+  "observability.yaml": {},
+  "orders-erd.yaml": {},
+  "payment-recovery.yaml": {},
+  "queue-data.yaml": {},
+  "search.yaml": {},
   "serverless-api.yaml": {},
   "startup.yaml": {},
+  "train-reservation.yaml": {},
+  "upload.yaml": {},
   "web-app.yaml": {},
   "workflow-loops.yaml": {
     "edge-crossing edge:merge->validate edge:validate->review": 1,

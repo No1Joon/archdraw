@@ -6,6 +6,12 @@ archdraw never calls an LLM. **The agent writes the YAML; archdraw draws it.**
 
 Requires Node.js 22.23.5+ (22.x), 24.22.3+ (24.x), or 26.13.1+ (26.x).
 
+Run `archdraw guide` to choose a view and `archdraw examples booking-sequence` to inspect a working input. Use group `stage`, edge `step` (string) and `note`, and document `legend`.
+
+## Before drawing
+
+Choose one question and audience. Group by responsibility. Number user actions 1, 2 and scheduled work S1, S2. Explain line styles and failure paths. Leave unknown capacity open. [Design examples](./design.md)
+
 ## Three steps
 
 ```bash
@@ -182,3 +188,7 @@ Use `provider: basic` or `provider: aws,brands,basic` for vendor-neutral pictogr
 Root/group `entry` must reference a direct child and only guides layout. Main-flow edges may say `layout: forward`; sibling repeat/correction edges may say `layout: back` to use exterior return lanes after wrapping. Back edges cannot cross groups or use named ports; use explicit boundary hops instead. An explicit WEST/NORTH port hop to a group's entry aligns directly with that entry. These hints preserve topology but do not promise zero crossings.
 
 Set document `animation: none` for a static workflow in HTML/GIF. Explicit per-edge `animation: flow` wins. Document `flow` still leaves planned/blocked edges stationary unless the edge itself opts in. Existing defaults apply when the document omits `animation`. `--diagnostics` reports wrapped collinear overlaps as `edge-overlap`, excluding shared endpoint stubs. Validation may additionally report `invalid-entry` or `invalid-back-edge`; geometric routing failures report `routing-failed` while rendering.
+
+## Start with OpenAPI
+
+`archdraw import openapi.yaml | archdraw - -o api.png` shows inline OpenAPI 3 operations by status code with request and response media types and schemas. Use `--models` for component properties and local references. Arrays, nested objects, `allOf`, `oneOf` and `anyOf` are summarized symbolically up to 16 levels deep. External files are never fetched and database keys are not inferred.

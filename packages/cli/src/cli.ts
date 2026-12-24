@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, watch, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, watch, writeFileSync } from 'node:fs'
 import { createServer, type Server, type ServerResponse } from 'node:http'
 import { createRequire } from 'node:module'
 import type { AddressInfo } from 'node:net'
@@ -652,5 +652,83 @@ async function run(action: () => Promise<void>, json = false) {
     process.exitCode = 1
   }
 }
+
+const guides = new Map([
+  [
+    'system-design',
+    'Name the actor, success condition, peak load and p95 target. Follow one request through data, security and recovery. Mark unknowns.',
+  ],
+  [
+    'architecture',
+    'Group by responsibility with stage. Use step 1, 2 for requests and S1 for scheduled work. Explain line styles with legend and decisions with note. See train-reservation.',
+  ],
+  [
+    'sequence',
+    'Set diagram to sequence. Declare plain participants in reading order and messages in time order. Group messages with fragment (alt, else, loop). Self calls are allowed. Mark replies with role response and style dashed. See booking-sequence.',
+  ],
+  [
+    'erd',
+    'Use columns with primaryKey and foreignKey. Pin fromColumn and toColumn to row names. Set cardinality from source to target. See orders-erd.',
+  ],
+  [
+    'security',
+    'Show trust boundaries, identity checks, permissions, audit records and rejection paths. Omit secrets. See group-routing.',
+  ],
+  ['state', 'Name each state and label every transition with its trigger. See booking-state.'],
+  [
+    'use-case',
+    'Place actors outside the service group and link them to goals. See booking-use-case.',
+  ],
+  [
+    'api',
+    'Show method, path, request, response codes and retry behaviour. Use archdraw import on an OpenAPI 3 document.',
+  ],
+  [
+    'operations',
+    'Mark alert sources, owners, fallback and recovery. Compare failures with scenarios. See cache-failover.',
+  ],
+])
+program
+  .command('guide [topic]')
+  .description('Print design advice by topic.')
+  .action((topic?: string) =>
+    run(async () => {
+      if (topic && !guides.has(topic))
+        throw new Error('Unknown topic. Choose ' + Array.from(guides.keys()).join(', '))
+      for (const [name, guide] of guides)
+        if (!topic || topic === name) console.log(name + ' — ' + guide)
+    }),
+  )
+program
+  .command('examples [name]')
+  .description('List bundled examples or print YAML.')
+  .action((name?: string) =>
+    run(async () => {
+      const folder = join(dirname(fileURLToPath(import.meta.url)), 'examples')
+      const files = readdirSync(folder)
+        .filter((file) => file.endsWith('.yaml'))
+        .sort()
+      if (!name) return console.log(files.map((file) => file.slice(0, -5)).join('\n'))
+      if (!files.includes(name + '.yaml'))
+        throw new Error('Unknown example. Run archdraw examples.')
+      process.stdout.write(readFileSync(join(folder, name + '.yaml'), 'utf8'))
+    }),
+  )
+program
+  .command('import <file>')
+  .description('Convert OpenAPI 3 paths to diagram JSON.')
+  .option('--models', 'convert component object properties and local references')
+  .action((file: string, options: { models?: boolean }) =>
+    run(async () => {
+      const { parse, normalize } = await import('@archdraw/core/input')
+      const { contractDiagram } = await import('./contracts.js')
+      const diagram = contractDiagram(
+        parse(readFileSync(file === '-' ? 0 : file, 'utf8')),
+        !!options.models,
+      )
+      normalize(diagram)
+      console.log(JSON.stringify(diagram, null, 2))
+    }),
+  )
 
 await program.parseAsync()

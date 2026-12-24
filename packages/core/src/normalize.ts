@@ -1,4 +1,4 @@
-import type { Edge, Port, Scenario, Status, TableColumn } from './schema.js'
+import type { Diagram, Edge, Port, Sample, Scenario, Status, TableColumn } from './schema.js'
 import { DiagramSchema, type NodeEntry } from './schema.js'
 
 export interface FlatNode {
@@ -10,6 +10,10 @@ export interface FlatNode {
   parent: string | null
   isGroup: boolean
   shape: 'icon' | 'card'
+  color?: string
+  callout?: string
+  stage?: number
+  table?: Sample
   columns?: TableColumn[]
   domain?: string
   /** Outside the system being drawn — resolved, so a child of an external group carries it too. */
@@ -32,8 +36,11 @@ export interface FlatNode {
 export type IrEdge = Edge & { id: string }
 
 export interface Ir {
+  diagram?: Diagram['diagram']
   provider: string
   title?: string
+  subtitle?: string
+  legend?: string[]
   direction: 'RIGHT' | 'DOWN'
   /** Fold a long chain into several rows instead of letting the canvas run away. */
   wrap: boolean
@@ -166,7 +173,13 @@ export function normalize(input: unknown): Ir {
     const isGroup = declared || (entry.children?.length ?? 0) > 0
     nodes.push({
       id: entry.id,
-      label: entry.label ?? entry.id,
+      label: entry.stage
+        ? String(entry.stage).padStart(2, '0') + ' · ' + (entry.label ?? entry.id)
+        : (entry.label ?? entry.id),
+      ...(entry.color ? { color: entry.color } : {}),
+      ...(entry.callout ? { callout: entry.callout } : {}),
+      ...(entry.stage ? { stage: entry.stage } : {}),
+      ...(entry.table ? { table: entry.table } : {}),
       type: entry.type,
       kind: entry.kind,
       shape: entry.shape ?? parsed.data.shape,
@@ -228,6 +241,50 @@ export function normalize(input: unknown): Ir {
         )
       ports.add(port.id)
     }
+    if (
+      doc.diagram === 'sequence' &&
+      (node.isGroup ||
+        node.type ||
+        node.columns ||
+        node.table ||
+        node.domain ||
+        node.label.includes('\n'))
+    )
+      report(
+        'Sequence participants must be plain boxes.',
+        'Use one single-line label per participant.',
+        nodeDetails('invalid-participant', node.id),
+      )
+    if (
+      node.callout &&
+      (node.type ||
+        node.columns ||
+        node.table ||
+        node.isGroup ||
+        ['sequence', 'state', 'use-case'].includes(doc.diagram ?? ''))
+    )
+      report(
+        'Callouts require plain graph nodes.',
+        'Use a text box in an architecture or flow.',
+        nodeDetails('invalid-callout', node.id, 'callout'),
+      )
+    if (node.stage && !node.isGroup)
+      report(
+        'Stage requires a group.',
+        'Move stage to the parent group.',
+        nodeDetails('group-only-field', node.id, 'stage'),
+      )
+    if (
+      node.table &&
+      (node.isGroup ||
+        node.columns ||
+        node.table.rows.some((row) => row.length !== node.table?.headers.length))
+    )
+      report(
+        'Invalid sample table on ' + node.id,
+        'Use a leaf without columns and match each row to the header count.',
+        nodeDetails('invalid-table', node.id, 'table'),
+      )
     if (node.columns && node.isGroup) {
       report(
         `Group '${node.id}' cannot have table columns.`,
@@ -299,7 +356,50 @@ export function normalize(input: unknown): Ir {
       path.add(cursor)
     }
   }
+  const endpoints = new Map(nodes.map((n) => [n.id, n]))
+  const steps = new Set<string>()
   for (const [index, edge] of doc.edges.entries()) {
+    if (doc.diagram === 'sequence' && (edge.layout === 'back' || edge.label?.includes('\n')))
+      report(
+        'Invalid sequence message.',
+        'Use a single-line message without back routing.',
+        edgeDetails('invalid-message', edge, index),
+      )
+    if (
+      edge.fragment &&
+      (doc.diagram !== 'sequence' ||
+        (edge.fragment.kind === 'else' &&
+          !['alt', 'else'].includes(doc.edges[index - 1]?.fragment?.kind ?? '')))
+    )
+      report(
+        'Invalid sequence fragment.',
+        'Use alt before else in a sequence diagram.',
+        edgeDetails('invalid-fragment', edge, index, 'fragment'),
+      )
+    for (const field of ['fromColumn', 'toColumn'] as const) {
+      const endpoint = endpoints.get(field === 'fromColumn' ? edge.from : edge.to)
+      if (
+        edge[field] &&
+        (edge.layout === 'back' || !endpoint?.columns?.some((c) => c.name === edge[field]))
+      )
+        report(
+          'Invalid column endpoint ' + edge[field],
+          'Use an existing column on a forward table connection.',
+          edgeDetails('invalid-column', edge, index, field),
+        )
+    }
+    if (edge.step) {
+      if (steps.has(edge.step))
+        report(
+          'Duplicate step ' + edge.step,
+          'Use distinct step identifiers.',
+          edgeDetails('duplicate-step', edge, index, 'step'),
+        )
+      steps.add(edge.step)
+    }
+    if (edge.cardinality) edge.label = [edge.cardinality, edge.label].filter(Boolean).join(' · ')
+    if (edge.step) edge.label = edge.step + '   ' + (edge.label ?? '')
+
     for (const field of ['from', 'to'] as const) {
       const end = edge[field]
       if (!seen.has(end)) {
@@ -458,8 +558,11 @@ export function normalize(input: unknown): Ir {
   }
 
   return {
+    ...(doc.diagram ? { diagram: doc.diagram } : {}),
     provider: doc.provider,
     title: doc.title,
+    ...(doc.subtitle ? { subtitle: doc.subtitle } : {}),
+    ...(doc.legend ? { legend: doc.legend } : {}),
     direction: doc.direction,
     wrap: doc.wrap,
     ...(doc.entry !== undefined ? { entry: doc.entry } : {}),

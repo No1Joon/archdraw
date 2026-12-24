@@ -6,6 +6,8 @@ YAML 로 클라우드 아키텍처 다이어그램(SVG/PNG/GIF/HTML)을 그리�
 
 **AI CLI 가 쓰라고 만들었다** — archdraw 는 LLM 을 호출하지 않는다. 에이전트가 YAML 을 쓰면 archdraw 가 그린다.
 
+[설계 예제 갤러리](./docs/gallery.ko.md) · [설계 가이드](./docs/design.ko.md)
+
 ![web-app 예제](https://raw.githubusercontent.com/No1Joon/archdraw/main/docs/img/web-app.png)
 
 위 그림은 [`examples/web-app.yaml`](./examples/web-app.yaml) 을 그대로 렌더한 것이다.
@@ -42,6 +44,10 @@ archdraw <input> [-o out] [-p aws,brands] [--theme dark]  # 렌더. input 이 - 
 archdraw <input> --check                                  # 검증만. 실패 시 exit 1
 archdraw <input> --check --json                           # 자동화용 검증 보고서
 archdraw types <query> [-p aws,brands]                    # 쓸 수 있는 type 검색
+archdraw guide [topic]
+archdraw examples [name]
+archdraw examples train-reservation | archdraw - -o booking.png
+archdraw import openapi.yaml [--models] > diagram.json
 archdraw schema [--flat]                                  # 입력 계약을 JSON Schema 로
 archdraw tabs <input...> -o architecture.html            # 여러 다이어그램을 한 HTML의 탭으로
 archdraw serve <file> --watch [--port 4173]               # 저장할 때마다 다시 그리는 미리보기
@@ -101,6 +107,36 @@ nodes:
 전체 필드는 [`docs/schema.ko.md`](./docs/schema.ko.md) 에 있다. 기계가 읽을 형태는 `npx archdraw schema` 가 JSON Schema 로 내며, zod 정의에서 파생하므로 문서와 어긋나지 않는다.
 
 ## 예제
+
+[설계 질문별 가이드](./docs/design.ko.md)
+
+<details>
+<summary><a href="./examples/train-reservation.yaml">기차표 예매와 입장 제어</a></summary>
+
+![기차표 예매와 입장 제어](./docs/img/train-reservation.png)
+
+</details>
+
+<details>
+<summary><a href="./examples/database-tables.yaml">주문과 사용자 관계</a></summary>
+
+![주문과 사용자 관계](./docs/img/database-tables.png)
+
+</details>
+
+<details>
+<summary><a href="./examples/group-routing.yaml">그룹 경계 연결</a></summary>
+
+![그룹 경계 연결](./docs/img/group-routing.png)
+
+</details>
+
+<details>
+<summary><a href="./examples/workflow-loops.yaml">검토와 재시도</a></summary>
+
+![검토와 재시도](./docs/img/workflow-loops.png)
+
+</details>
 
 규모가 달라져도 문법은 같다. 아래 그림은 전부 `examples/` 의 YAML 을 그대로 렌더한 것이다.
 
@@ -280,3 +316,7 @@ CI는 Node 22에서 전체 검사하고 같은 빌드·설치된 의존성으로
 ## 라이선스
 
 코드는 MIT. 아이콘·폰트 자산은 각 소유자의 것이며 해당 약관을 따른다 — 각 패키지의 `NOTICE` 를 참조한다.
+
+## OpenAPI에서 시작하기
+
+`archdraw import openapi.yaml | archdraw - -o api.png`는 OpenAPI 3의 인라인 HTTP 작업을 응답 코드별로 나누고 요청·응답 미디어 타입과 스키마를 표시한다. `--models`는 모델 속성과 로컬 참조를 그린다. 배열, 중첩 객체, `allOf`·`oneOf`·`anyOf`를 기호로 요약하며 스키마 중첩은 16단계까지 허용한다. 외부 파일을 읽거나 DB 키를 추론하지 않는다.

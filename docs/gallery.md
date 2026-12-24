@@ -1,0 +1,112 @@
+# System design gallery
+
+Follow the same booking service across responsibilities, data and time. Edit the YAML below each diagram to reproduce it.
+
+## When does admission become a booking?
+
+![When does admission become a booking?](img/train-reservation.png)
+
+[train-reservation.yaml](../examples/train-reservation.yaml)
+
+## Queue position and expiry
+
+![Queue position and expiry](img/queue-data.png)
+
+[queue-data.yaml](../examples/queue-data.yaml)
+
+## Passenger and operator goals
+
+![Passenger and operator goals](img/booking-use-case.png)
+
+[booking-use-case.yaml](../examples/booking-use-case.yaml)
+
+## Booking messages in time order
+
+![Booking messages in time order](img/booking-sequence.png)
+
+[booking-sequence.yaml](../examples/booking-sequence.yaml)
+
+## Request, responses and models
+
+Compare the 201 and 409 responses in the [booking contract](booking.openapi.yaml). A successful Receipt combines Booking fields with a reservation ID.
+
+![HTTP](img/booking-api.png)
+
+![Booking · Receipt](img/booking-models.png)
+
+```sh
+archdraw import docs/booking.openapi.yaml | archdraw - -o api.png
+archdraw import docs/booking.openapi.yaml --models | archdraw - -o models.png
+```
+
+## Expiry and cancellation
+
+![Expiry and cancellation](img/booking-state.png)
+
+[booking-state.yaml](../examples/booking-state.yaml)
+
+## Many orders reference one user
+
+![Many orders reference one user](img/orders-erd.png)
+
+[orders-erd.yaml](../examples/orders-erd.yaml)
+
+## Restoring inventory after rejection
+
+![Restoring inventory after rejection](img/payment-recovery.png)
+
+[payment-recovery.yaml](../examples/payment-recovery.yaml)
+
+## Login and session creation
+
+![Login and session creation](img/login.png)
+
+[login.yaml](../examples/login.yaml)
+
+## Message persistence and delivery
+
+![Message persistence and delivery](img/chat.png)
+
+[chat.yaml](../examples/chat.yaml)
+
+## Retries and dead letters
+
+![Retries and dead letters](img/notifications.png)
+
+[notifications.yaml](../examples/notifications.yaml)
+
+## Index updates and queries
+
+![Index updates and queries](img/search.png)
+
+[search.yaml](../examples/search.yaml)
+
+## Quarantine before publication
+
+![Quarantine before publication](img/upload.png)
+
+[upload.yaml](../examples/upload.yaml)
+
+## Latency alerts and trace correlation
+
+![Latency alerts and trace correlation](img/observability.png)
+
+[observability.yaml](../examples/observability.yaml)
+
+## Batch processing
+
+![Batch processing](img/batch-etl.png)
+
+[batch-etl.yaml](../examples/batch-etl.yaml)
+
+## Cache failover
+
+![Cache failover](img/cache-failover.png)
+
+[cache-failover.yaml](../examples/cache-failover.yaml)
+
+## Deployment pipeline
+
+![Deployment pipeline](img/cicd-gitops.png)
+
+[cicd-gitops.yaml](../examples/cicd-gitops.yaml)

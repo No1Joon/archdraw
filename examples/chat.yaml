@@ -1,0 +1,15 @@
+diagram: flow
+title: 실시간 채팅 전달
+nodes:
+  - {id: a, label: "보낸 사람"}
+  - {id: gateway, label: "채팅 서버"}
+  - {id: db, label: "메시지 저장소"}
+  - {id: bus, label: "Pub/Sub"}
+  - {id: peer, label: "수신 서버"}
+  - {id: b, label: "받는 사람"}
+edges:
+  - {from: a, to: gateway, step: "1", label: "WebSocket"}
+  - {from: gateway, to: db, step: "2", label: "메시지 저장"}
+  - {from: db, to: bus, step: "3", label: "변경 이벤트"}
+  - {from: bus, to: peer, step: "4", label: "채널 구독"}
+  - {from: peer, to: b, step: "5", label: "WebSocket", note: "재접속 시 마지막 수신 ID 이후의 메시지를 저장소에서 조회한다."}

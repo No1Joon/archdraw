@@ -39,11 +39,23 @@ export const TableColumnSchema = z
   })
   .strict()
 
+export const SampleSchema = z
+  .object({
+    headers: z.array(ColumnText).min(1),
+    rows: z.array(z.array(z.string().regex(/^[^\r\n]*$/))).min(1),
+  })
+  .strict()
+export type Sample = z.infer<typeof SampleSchema>
+const Color = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 /** A single entry in the flat form. Non-recursive: structured outputs reject recursion. */
 export const FlatNodeSchema = z
   .object({
     id: Id,
     label: z.string().optional(),
+    color: Color.optional(),
+    callout: ColumnText.optional(),
+    stage: z.number().int().positive().optional(),
+    table: SampleSchema.optional(),
     /** Present on containers (VPC, subnet, account, ...). May carry `type` for a header icon. */
     kind: z.string().optional(),
     type: z
@@ -97,6 +109,16 @@ export const NodeEntrySchema: z.ZodType<NodeEntry> = z.lazy(() =>
 
 export const EdgeSchema = z
   .object({
+    color: Color.optional(),
+    fromColumn: ColumnText.optional(),
+    toColumn: ColumnText.optional(),
+    fragment: z
+      .object({ kind: z.enum(['alt', 'else', 'loop']), condition: ColumnText })
+      .strict()
+      .optional(),
+    step: Id.optional(),
+    note: ColumnText.optional(),
+    cardinality: z.enum(['1:1', '1:N', 'N:1', 'N:M']).optional(),
     /** A name to find this edge by in the output. Without one it is named for its two ends. */
     id: Id.optional(),
     from: Id,
@@ -130,8 +152,11 @@ export const ScenarioSchema = z
   .strict()
 
 const Base = {
+  diagram: z.enum(['architecture', 'sequence', 'erd', 'state', 'use-case', 'flow']).optional(),
   provider: z.string().default('aws'),
   title: z.string().optional(),
+  subtitle: ColumnText.optional(),
+  legend: z.array(ColumnText).optional(),
   direction: z.enum(['RIGHT', 'DOWN']).default('RIGHT'),
   /** Default node shape; a node's own `shape` wins. */
   shape: z.enum(['icon', 'card']).default('icon'),

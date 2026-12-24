@@ -265,13 +265,20 @@ export function Diagram({
   )
   const arrows = MARKED.filter((status) => ir.edges.some((edge) => edge.status === status))
   // The title sits above the graph rather than inside it, so ELK's box is left untouched.
-  const band = ir.title ? TITLE_BAND : 0
+  const band = (ir.title ? TITLE_BAND : 0) + (ir.subtitle ? 28 : 0)
+  const foot = [
+    ...(ir.legend ?? []),
+    ...ir.edges.flatMap((e) => (e.note ? [(e.step ?? e.id) + '   ' + e.note] : [])),
+  ]
+  const footerWidth = foot.reduce((w, t) => Math.max(w, labelWidth(t, 15) + 48), 0)
   const width = Math.max(
     root.width ?? 0,
+    footerWidth,
+    ir.subtitle ? labelWidth(ir.subtitle, 16) + 48 : 0,
     ir.title ? labelWidth(ir.title, TITLE_SIZE) + 48 : 0,
     statuses.length ? legendWidth(statuses) + 48 : 0,
   )
-  const height = (root.height ?? 0) + band + (statuses.length ? LEGEND_BAND : 0)
+  const height = (root.height ?? 0) + band + foot.length * 28 + (statuses.length ? LEGEND_BAND : 0)
 
   return (
     <svg
@@ -289,6 +296,16 @@ export function Diagram({
       {scenario ? <style>{scenarioCss(ir, scenario)}</style> : null}
       <defs>
         <Arrow id="archdraw-arrow" fill={theme.edge} />
+        {ir.edges.map((e, i) =>
+          e.color && !e.cardinality ? (
+            <Arrow
+              key={e.id}
+              id={'archdraw-color-' + i}
+              fill={e.color}
+              port={!!e.toPort && !!(ir.entry || byId.get(e.to)?.entry)}
+            />
+          ) : null,
+        )}
         {arrows.map((status) => (
           <Arrow key={status} id={markerId(status)} fill={statusColour(theme, status)} />
         ))}
@@ -312,7 +329,77 @@ export function Diagram({
           {ir.title}
         </text>
       ) : null}
+      {ir.subtitle ? (
+        <text x={24} y={band - 9} fontSize={16} fill={theme.mutedText}>
+          {ir.subtitle}
+        </text>
+      ) : null}
+      {foot.map((line, i) => (
+        <text
+          key={String(i) + line}
+          x={24}
+          y={height - (foot.length - i) * 28 + 17}
+          fontSize={15}
+          fill={theme.text}
+        >
+          {line}
+        </text>
+      ))}
       <g transform={`translate(0, ${band})`}>
+        {ir.diagram === 'sequence'
+          ? root.children?.map((node) => {
+              const x = (node.x ?? 0) + (node.width ?? 0) / 2
+              return (
+                <line
+                  key={node.id}
+                  x1={x}
+                  x2={x}
+                  y1={(node.y ?? 0) + (node.height ?? 0)}
+                  y2={(root.height ?? 0) - 12}
+                  stroke={theme.groupStroke}
+                  strokeDasharray="4 5"
+                />
+              )
+            })
+          : null}
+        {ir.diagram === 'sequence'
+          ? ir.edges.map(({ fragment }, i) => {
+              if (!fragment) return null
+              const matches = (j: number) =>
+                ir.edges[j]?.fragment?.kind === fragment.kind &&
+                ir.edges[j]?.fragment?.condition === fragment.condition
+              if (matches(i - 1)) return null
+              let last = i
+              while (matches(last + 1)) last++
+              const top = (root.edges?.[i]?.sections?.[0]?.startPoint.y ?? 0) - 72
+              const bottom = (root.edges?.[last]?.sections?.[0]?.endPoint.y ?? 0) + 14
+              return (
+                <g key={ir.edges[i]?.id} data-fragment={fragment.kind}>
+                  <rect
+                    x={10}
+                    y={top}
+                    width={(root.width ?? 0) - 20}
+                    height={bottom - top}
+                    rx={6}
+                    fill="none"
+                    stroke={theme.mutedText}
+                    strokeDasharray={fragment.kind === 'else' ? '5 4' : undefined}
+                  />
+                  <rect
+                    x={11}
+                    y={top + 1}
+                    width={(root.width ?? 0) - 22}
+                    height={30}
+                    rx={5}
+                    fill={theme.groupFill}
+                  />
+                  <text x={21} y={top + 21} fill={theme.text} fontWeight={600} fontSize={14}>
+                    {fragment.kind + '  [' + fragment.condition + ']'}
+                  </text>
+                </g>
+              )
+            })
+          : null}
         <Container
           node={root}
           byId={byId}
@@ -324,7 +411,7 @@ export function Diagram({
         />
       </g>
       {statuses.length ? (
-        <Legend statuses={statuses} theme={theme} y={height - LEGEND_BAND / 2} />
+        <Legend statuses={statuses} theme={theme} y={height - foot.length * 28 - LEGEND_BAND / 2} />
       ) : null}
     </svg>
   )
@@ -470,6 +557,9 @@ function Container({ node, byId, icons, theme, ir, flow, scenes }: ContainerProp
           const badge = meta.type ? icons.resolve(meta.type) : undefined
           // Layout moves a title right, off any line that crosses the header.
           const shift = child.labels?.[0]?.x ?? 0
+          const accent =
+            meta.color ??
+            (meta.stage ? ['#3568ce', '#ab601d', '#218477'][(meta.stage - 1) % 3] : undefined)
           return (
             <g
               key={child.id}
@@ -482,8 +572,8 @@ function Container({ node, byId, icons, theme, ir, flow, scenes }: ContainerProp
                 height={child.height ?? 0}
                 rx={10}
                 fill={theme.groupFill}
-                stroke={theme.groupStroke}
-                strokeWidth={1}
+                stroke={accent ?? theme.groupStroke}
+                strokeWidth={accent ? 2 : 1}
               />
               {badge ? (
                 <svg
@@ -500,7 +590,7 @@ function Container({ node, byId, icons, theme, ir, flow, scenes }: ContainerProp
               <text
                 x={GROUP_LABEL_INSET + shift + (badge ? GROUP_ICON + 8 : 0)}
                 y={GROUP_HEADER - 8}
-                fill={theme.mutedText}
+                fill={accent ? theme.text : theme.mutedText}
                 fontSize={GROUP_LABEL_SIZE}
                 fontWeight={600}
               >
@@ -561,10 +651,17 @@ function Container({ node, byId, icons, theme, ir, flow, scenes }: ContainerProp
         // markup it had — the still SVG and its snapshots included.
         return scenes && (meta.when || meta.down) ? (
           <g key={child.id} {...sceneMarks(scenes, meta.when, meta.down)}>
-            <Node node={child} meta={meta} icons={icons} theme={theme} />
+            <Node node={child} meta={meta} icons={icons} theme={theme} diagram={ir.diagram} />
           </g>
         ) : (
-          <Node key={child.id} node={child} meta={meta} icons={icons} theme={theme} />
+          <Node
+            key={child.id}
+            node={child}
+            meta={meta}
+            icons={icons}
+            theme={theme}
+            diagram={ir.diagram}
+          />
         )
       })}
       {/* Edges paint after the children; a group fill would cover them otherwise. */}
@@ -584,11 +681,13 @@ function Container({ node, byId, icons, theme, ir, flow, scenes }: ContainerProp
 }
 
 function Node({
+  diagram,
   node,
   meta,
   icons,
   theme,
 }: {
+  diagram?: Ir['diagram']
   node: ElkNode
   meta: FlatNode
   icons: IconResolver
@@ -598,9 +697,15 @@ function Node({
   const height = node.height ?? 0
   const asset = meta.type ? icons.resolve(meta.type) : undefined
 
-  if (meta.columns) {
+  if (meta.columns || meta.table) {
     return (
-      <DatabaseTable node={node} meta={meta} columns={meta.columns} asset={asset} theme={theme} />
+      <DatabaseTable
+        node={node}
+        meta={meta}
+        columns={meta.columns ?? []}
+        asset={asset}
+        theme={theme}
+      />
     )
   }
 
@@ -649,17 +754,47 @@ function Node({
   if (!asset) {
     return (
       <g transform={`translate(${node.x ?? 0}, ${node.y ?? 0})`} {...nodeMarks(meta)}>
-        <rect
-          width={width}
-          height={height}
-          rx={6}
-          fill={theme.boxFill}
-          stroke={theme.boxStroke}
-          strokeWidth={1}
-        />
+        {diagram === 'use-case' && meta.parent ? (
+          <ellipse
+            cx={width / 2}
+            cy={height / 2}
+            rx={width / 2}
+            ry={height / 2}
+            fill={theme.boxFill}
+            stroke={theme.boxStroke}
+          />
+        ) : (
+          <rect
+            width={width}
+            height={height}
+            rx={diagram === 'state' ? height / 2 : 6}
+            fill={theme.boxFill}
+            stroke={meta.color ?? theme.boxStroke}
+            strokeWidth={1}
+          />
+        )}
+        {meta.callout ? (
+          <g>
+            <path d={`M0 ${height - 34}H${width}`} stroke={meta.color ?? theme.boxStroke} />
+            <text
+              x={width / 2}
+              y={height - 12}
+              textAnchor="middle"
+              fontSize={14}
+              fill={theme.mutedText}
+            >
+              {meta.callout}
+            </text>
+          </g>
+        ) : null}
         <Label
           x={width / 2}
-          y={height / 2 + 4 - ((labelLines(meta.label).length - 1) * LINE_HEIGHT) / 2}
+          y={
+            height / 2 -
+            (meta.callout ? 17 : 0) +
+            4 -
+            ((labelLines(meta.label).length - 1) * LINE_HEIGHT) / 2
+          }
           text={meta.label}
           fill={theme.text}
           size={NODE_LABEL_SIZE}
@@ -733,7 +868,7 @@ function DatabaseTable({
         height={height}
         rx={8}
         fill={theme.boxFill}
-        stroke={theme.groupStroke}
+        stroke={meta.color ?? theme.groupStroke}
         strokeWidth={1}
       />
       <path d={`M0 ${table.headerHeight}H${width}`} stroke={theme.groupStroke} />
@@ -751,7 +886,7 @@ function DatabaseTable({
       ) : null}
       {table.text().map(({ value, x, y, size, kind }) => (
         <text
-          key={`${kind}-${y}`}
+          key={meta.table ? `${kind}-${x}-${y}` : `${kind}-${y}`}
           x={x}
           y={y}
           textAnchor={kind === 'type' ? 'end' : undefined}
@@ -838,15 +973,41 @@ function EdgePath({
       <path
         d={d}
         fill="none"
-        stroke={edgeColour(theme, meta?.status)}
+        stroke={meta?.color ?? edgeColour(theme, meta?.status)}
         // Faint for a line that is not there yet. On the element, not the stroke, so the
         // arrowhead fades with it. `blocked` keeps full weight: it is a thing to look at.
         opacity={meta?.status === 'planned' ? 0.55 : undefined}
         strokeWidth={1.5}
         strokeDasharray={meta?.style === 'dashed' ? '1 5' : undefined}
         strokeLinecap={meta?.style === 'dashed' ? 'round' : undefined}
-        markerEnd={`url(#${markerId(meta?.status, !!meta?.toPort && !!(ir.entry || byId.get(meta.to)?.entry))})`}
+        markerEnd={
+          meta?.cardinality
+            ? undefined
+            : meta?.color
+              ? `url(#archdraw-color-${index})`
+              : `url(#${markerId(meta?.status, !!meta?.toPort && !!(ir.entry || byId.get(meta.to)?.entry))})`
+        }
       />
+      {meta?.cardinality
+        ? [points, points.slice().reverse()].map((route, i) => {
+            const p = route[0],
+              next = route[1]
+            if (!p || !next) return null
+            const many = ['N', 'M'].includes(meta.cardinality?.split(':')[i] ?? '')
+            const angle = (Math.atan2(next.y - p.y, next.x - p.x) * 180) / Math.PI
+            return (
+              <path
+                key={i ? 'target' : 'source'}
+                data-end={many ? 'many' : 'one'}
+                transform={`translate(${p.x},${p.y}) rotate(${angle})`}
+                d={many ? 'M0 -7L13 0L0 7' : 'M8 -7V7'}
+                fill="none"
+                stroke={meta.color ?? theme.edge}
+                strokeWidth={1.7}
+              />
+            )
+          })
+        : null}
       {/* A second path over the first: the line stays where it was and only the dashes travel. */}
       {flow && animates(meta) ? (
         <path
@@ -856,7 +1017,27 @@ function EdgePath({
           stroke={flowColour(theme, byId.get(meta?.from ?? ''), byId.get(meta?.to ?? ''))}
         />
       ) : null}
-      {meta?.label && label ? (
+      {meta?.step && label ? (
+        <g transform={`translate(${label.x ?? 0},${label.y ?? 0})`}>
+          <rect
+            rx={8}
+            width={labelWidth(meta.step, EDGE_LABEL_SIZE) + 10}
+            height={EDGE_LABEL_SIZE + 4}
+            fill={meta.step.startsWith('S') ? '#934711' : '#2555AD'}
+          />
+          <text x={5} y={EDGE_LABEL_SIZE} fill="white" fontSize={EDGE_LABEL_SIZE}>
+            {meta.step}
+          </text>
+          <text
+            x={labelWidth(meta.step, EDGE_LABEL_SIZE) + 15}
+            y={EDGE_LABEL_SIZE}
+            fontSize={EDGE_LABEL_SIZE}
+            fill={theme.text}
+          >
+            {meta.label?.slice(meta.step.length + 3)}
+          </text>
+        </g>
+      ) : meta?.label && label ? (
         <text
           x={(label.x ?? 0) + (label.width ?? 0) / 2}
           y={(label.y ?? 0) + EDGE_LABEL_SIZE}

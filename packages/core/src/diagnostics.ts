@@ -36,6 +36,8 @@ export interface ElementRef {
 export interface Diagnostic {
   id: string
   code:
+    | 'missing-legend'
+    | 'unnamed-step'
     | 'edge-detour'
     | 'response-route'
     | 'label-overlap'
@@ -178,6 +180,25 @@ export function diagnose(ir: Ir, root: ElkNode): QualityReport {
     for (let n = 2; diagnostics.some((entry) => entry.id === id); n++) id = `${base}:${n}`
     diagnostics.push({ id, ...diagnostic })
   }
+  if (ir.edges.some((edge) => edge.step)) {
+    if (!ir.legend?.length && new Set(ir.edges.map((edge) => edge.style)).size > 1)
+      add({
+        code: 'missing-legend',
+        severity: 'info',
+        elements: [],
+        message: 'Numbered flows use mixed line styles.',
+        hint: 'Explain the line styles in legend.',
+      })
+    for (const edge of ir.edges)
+      if (edge.step && edge.label?.trim() === edge.step)
+        add({
+          code: 'unnamed-step',
+          severity: 'info',
+          elements: [{ kind: 'edge', id: edge.id }],
+          message: 'Step has no action label.',
+          hint: 'Describe what happens with label.',
+        })
+  }
   const text = (
     element: ElementRef,
     value: string,
@@ -221,8 +242,8 @@ export function diagnose(ir: Ir, root: ElkNode): QualityReport {
           header,
         )
         walk(child, x, y, bounds)
-      } else if (meta.columns) {
-        for (const line of tableLayout(meta, meta.columns, width).text()) {
+      } else if (meta.columns || meta.table) {
+        for (const line of tableLayout(meta, meta.columns ?? [], width).text()) {
           labels.push({
             element,
             container: bounds,

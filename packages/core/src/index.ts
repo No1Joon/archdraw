@@ -29,6 +29,7 @@ export type {
   FlatDiagram,
   NodeEntry,
   Port,
+  Sample,
   TableColumn,
 } from './schema.js'
 export {
@@ -38,6 +39,7 @@ export {
   FlatNodeSchema,
   NodeEntrySchema,
   PortSchema,
+  SampleSchema,
   TableColumnSchema,
   toJsonSchema,
 } from './schema.js'

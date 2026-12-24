@@ -1,0 +1,13 @@
+diagram: flow
+title: 검색 색인과 조회
+nodes:
+  - {id: db, label: "상품 DB"}
+  - {id: job, label: "색인 워커"}
+  - {id: index, label: "검색 색인"}
+  - {id: user, label: "사용자"}
+  - {id: api, label: "검색 API"}
+edges:
+  - {from: db, to: job, step: "1", label: "변경 이벤트"}
+  - {from: job, to: index, step: "2", label: "색인 갱신"}
+  - {from: user, to: api, step: "3", label: "검색어"}
+  - {from: api, to: index, step: "4", label: "질의", note: "색인 지연으로 검색 결과가 오래될 수 있어 주문 시 가격과 재고를 다시 확인한다."}

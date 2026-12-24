@@ -1,0 +1,15 @@
+diagram: flow
+title: 업로드와 공개 경계
+nodes:
+  - {id: user, label: "업로더"}
+  - {id: private, label: "비공개 저장소"}
+  - {id: scan, label: "검사 워커"}
+  - {id: public, label: "공개 저장소"}
+  - {id: cdn, label: "CDN"}
+  - {id: reject, label: "격리"}
+edges:
+  - {from: user, to: private, step: "1", label: "제한된 업로드 URL"}
+  - {from: private, to: scan, step: "2", label: "생성 이벤트"}
+  - {from: scan, to: public, step: "3", label: "검사 통과"}
+  - {from: public, to: cdn, step: "4", label: "배포"}
+  - {from: scan, to: reject, step: "5", label: "검사 실패", note: "격리된 객체는 공개 경로에서 읽을 수 없다."}
