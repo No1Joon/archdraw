@@ -1,5 +1,13 @@
 # archdraw
 
+## 0.20.1
+
+### Patch Changes
+
+- fb1ced7: Require Node.js 22.24.0+, 24.24.0+, or 26.15.1+ within those major lines for the latest security fixes.
+- Updated dependencies [ef6d584]
+  - @archdraw/core@0.19.1
+
 ## 0.20.0
 
 ### Minor Changes
