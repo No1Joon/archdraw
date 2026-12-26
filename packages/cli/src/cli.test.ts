@@ -883,3 +883,27 @@ components:
     ).code,
   ).toBe(1)
 })
+
+it.each([
+  ['-', '--check', '--json'],
+  ['import', '-'],
+])('reads delayed, split UTF-8 through %s', async (...args) => {
+  const data = Buffer.from(
+    args[0] === 'import'
+      ? 'openapi: 3.0.3\ninfo: {title: 예매}\npaths: {/a: {get: {responses: {200: {description: OK}}}}}'
+      : 'nodes: [{id: a, label: 예매}]',
+  )
+  const child = spawn(process.execPath, [cli, ...args], { timeout: 8000 })
+  const parts: Buffer[] = []
+  child.stdout.on('data', (chunk) => parts.push(chunk))
+  const result = new Promise((resolve) => child.once('close', resolve))
+  const split = data.indexOf('예') + 1
+  child.stdin.write(data.subarray(0, split))
+  await new Promise((resolve) => setTimeout(resolve, 350))
+  child.stdin.end(data.subarray(split))
+  expect(await result).toBe(0)
+  const output = JSON.parse(Buffer.concat(parts).toString())
+  expect(args[0] === 'import' ? output.title : output.valid).toBe(
+    args[0] === 'import' ? '예매' : true,
+  )
+})

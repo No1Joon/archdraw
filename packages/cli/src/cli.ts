@@ -4,9 +4,14 @@ import { createServer, type Server, type ServerResponse } from 'node:http'
 import { createRequire } from 'node:module'
 import type { AddressInfo } from 'node:net'
 import { basename, dirname, extname, join, resolve } from 'node:path'
+import { text } from 'node:stream/consumers'
 import { fileURLToPath } from 'node:url'
 import type { Detour, IconPack, Ir, QualityReport, RenderOptions, Theme } from '@archdraw/core'
 import { Command } from 'commander'
+
+async function readInput(path: string) {
+  return path === '-' ? text(process.stdin) : readFileSync(path, 'utf8')
+}
 
 const providers = new Map<string, () => Promise<IconPack>>([
   ['aws', async () => (await import('@archdraw/icons-aws')).awsIcons],
@@ -161,7 +166,7 @@ program
           { code: 'invalid-options' },
         )
       }
-      const source = input === '-' ? readFileSync(0, 'utf8') : readFileSync(input, 'utf8')
+      const source = await readInput(input)
       const document = parse(source)
       const ir = normalize(document)
       const viewOptions = {
@@ -722,10 +727,7 @@ program
     run(async () => {
       const { parse, normalize } = await import('@archdraw/core/input')
       const { contractDiagram } = await import('./contracts.js')
-      const diagram = contractDiagram(
-        parse(readFileSync(file === '-' ? 0 : file, 'utf8')),
-        !!options.models,
-      )
+      const diagram = contractDiagram(parse(await readInput(file)), !!options.models)
       normalize(diagram)
       console.log(JSON.stringify(diagram, null, 2))
     }),

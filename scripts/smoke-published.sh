@@ -43,3 +43,11 @@ if printf '%s\n' 'nodes: [{id: lb, type: alb}]' | "$CLI" - -p gcp --check 2>/dev
   exit 1
 fi
 echo "smoke ok: archdraw@$VERSION installs from the registry and renders"
+
+"$CLI" examples train-reservation | "$CLI" - --check
+for mode in paths models; do
+  options=()
+  if [ "$mode" = models ]; then options+=(--models); fi
+  "$CLI" import "$(dirname "$0")/../docs/booking.openapi.yaml" ${options[@]+"${options[@]}"} | "$CLI" - -o "$DIR/$mode.svg"
+  grep -q '<svg' "$DIR/$mode.svg"
+done
