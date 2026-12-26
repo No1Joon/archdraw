@@ -6,7 +6,12 @@ import type { ViewOptions } from './view.js'
 import viewerRuntime from './viewer-bundle.generated.js'
 
 function escape(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
 }
 
 /** Pan and zoom over the drawing, in the page rather than in the SVG so the diagram is untouched. */

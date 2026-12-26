@@ -35,6 +35,13 @@ describe('scenario views', () => {
     expect(failed).toContain('grayscale(1)')
     expect(failed).toContain('data-node-id="cache"')
   })
+  it('encodes quotes and ampersands once in offline control labels', async () => {
+    const html = await renderToHtml({
+      ...source,
+      scenarios: [{ id: 'normal', label: `"A" & 'B'` }, { id: 'failure' }],
+    })
+    expect(html).toContain('>&quot;A&quot; &amp; &#39;B&#39;</button>')
+  })
   it('embeds safe offline focused variants and export controls', async () => {
     const html = await renderToHtml(source, { scenario: 'failure', focus: true })
     expect(html).toContain('id="export-png"')
