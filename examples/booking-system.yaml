@@ -1,0 +1,22 @@
+title: 기차표 예매
+entry: client
+nodes:
+  - {id: client, label: 예매 사용자}
+  - {id: api, label: 예매 API}
+  - id: bookings
+    label: 예매 기록
+    columns:
+      - {name: id, type: uuid, primaryKey: true}
+      - {name: train_id, type: uuid, foreignKey: true, index: true, nullable: false}
+      - {name: receipt, type: text, unique: true, nullable: true}
+  - id: trains
+    label: 열차
+    columns:
+      - {name: id, type: uuid, primaryKey: true}
+      - {name: remaining, type: integer, nullable: false}
+edges:
+  - {from: client, to: api, layout: forward, step: "1", label: POST /reservations}
+  - {from: api, to: bookings, step: "2", label: 예매 요청}
+  - {from: bookings, to: trains, fromColumn: train_id, toColumn: id, cardinality: "N:1", fromOptional: true}
+  - {from: api, to: client, layout: back, step: "3", role: response, label: 201 Created, style: dashed}
+legend: ["실선 · 요청과 관계   |   점선 · 응답"]

@@ -122,3 +122,23 @@ archdraw import docs/booking.openapi.yaml --models | archdraw - -o models.png
 ![병렬 확인과 조건 분기](img/parallel-checks.png)
 
 [parallel-checks.yaml](../examples/parallel-checks.yaml)
+
+## 한 정의에서 구조도·시퀀스·ERD 만들기
+
+예매 예제로 시작해 세 탭을 한 HTML에 저장한다. 파일 이름이 이미 사용 중이면 다른 이름을 선택한다.
+
+```sh
+archdraw init system -o booking.yaml
+archdraw lint booking.yaml --json
+archdraw views booking.yaml -o booking.html
+```
+
+`init`은 system, architecture, sequence, erd, state, use-case, grid, flow, security, operations 중 하나를 받는다. 출력 경로를 생략하면 YAML을 표준 출력으로 보낸다. `guide`로 작성 기준을 살펴본다.
+
+`views`는 구조도 입력에서 컬럼이 있는 노드를 ERD에 포함한다. `fromColumn`, `toColumn`, `cardinality` 중 하나가 있는 테이블 간 연결은 관계이며, 관계 표시가 없는 연결은 입력 순서대로 시퀀스 메시지가 된다. 한 개 이상의 테이블과 메시지가 필요하다. 시퀀스와 ERD에는 전체 시나리오의 항목이 합쳐진다.
+
+`lint`는 고립된 노드, 누락된 제목·작업명, 연결 없는 외래키, 처리 한도 초과, 배치 경고를 점검한다. 유효한 입력은 경고가 있어도 성공하며 `--strict`는 경고가 있으면 종료 코드 1을 반환한다.
+
+![Booking](img/booking-system.png)
+
+[booking-system.yaml](../examples/booking-system.yaml) · [SQL](booking.sql) · [Prisma](booking.prisma)

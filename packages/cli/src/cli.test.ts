@@ -907,3 +907,36 @@ it.each([
     args[0] === 'import' ? '예매' : true,
   )
 })
+
+it('creates a system starter, lints it and renders three offline views without overwriting', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'archdraw-system-'))
+  try {
+    const yaml = join(dir, 'system.yaml')
+    const html = join(dir, 'all.html')
+    expect(run(['init', 'system', '-o', yaml]).code).toBe(0)
+    expect(run(['init', 'grid', '-o', yaml]).code).toBe(1)
+    expect(JSON.parse(run(['lint', yaml, '--json']).stdout)).toMatchObject({
+      valid: true,
+      warnings: 0,
+    })
+    const result = run(['views', yaml, '-o', html])
+    expect(result.code, result.stderr).toBe(0)
+    expect(readFileSync(html, 'utf8').match(/role="tab"/g)).toHaveLength(3)
+    expect(run(['views', yaml, '-o', html]).code).toBe(1)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}, 15000)
+it('reports design warnings separately from invalid input', () => {
+  const result = run(['lint', '-', '--strict', '--json'], 'nodes: [{id: a},{id: b}]')
+  expect(result.code).toBe(1)
+  expect(JSON.parse(result.stdout)).toMatchObject({ valid: true, warnings: 3 })
+  expect(JSON.parse(run(['lint', '-', '--json'], 'nodes: 42').stdout).valid).toBe(false)
+})
+it.each(['sql', 'prisma'])('imports a %s file and validates the resulting diagram', (format) => {
+  const file = join(dirname(cli), '../../../docs/booking.' + format)
+  const result = run(['import', file])
+  expect(result.code, result.stderr).toBe(0)
+  expect(JSON.parse(result.stdout).edges).toHaveLength(1)
+  expect(run(['-', '--check'], result.stdout).code).toBe(0)
+})

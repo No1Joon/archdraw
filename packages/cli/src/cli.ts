@@ -660,6 +660,23 @@ async function run(action: () => Promise<void>, json = false) {
 
 const guides = new Map([
   [
+    'system',
+    'Start with archdraw init system. Separate message edges from table relationships. Run archdraw lint, then archdraw views to compare architecture, sequence and ERD.',
+  ],
+  [
+    'grid',
+    'Use grid.columns and grid.lanes for responsibility lanes. Set cell.row and cell.column from 1. Use traffic.rate and traffic.capacity in requests per second. Compare normal, peak and recovery. See booking-lanes.',
+  ],
+  [
+    'flow',
+    'Reserve diagram flow for dependencies and retries. Use a sequence for chronological messages. Show retry limits and the final failure destination. See notifications.',
+  ],
+  [
+    'data',
+    'Use tables for example values, columns for a schema, and index, unique and nullable for constraints. Import CREATE TABLE or Prisma models with --format sql or prisma.',
+  ],
+
+  [
     'system-design',
     'Name the actor, success condition, peak load and p95 target. Follow one request through data, security and recovery. Mark unknowns.',
   ],
@@ -669,7 +686,7 @@ const guides = new Map([
   ],
   [
     'sequence',
-    'Set diagram to sequence. Declare plain participants in reading order and messages in time order. Group messages with fragment (alt, else, loop). Self calls are allowed. Mark replies with role response and style dashed. See booking-sequence.',
+    'Set diagram to sequence. Declare plain participants in reading order and messages in time order. Group messages with fragment (alt, else, loop, par). Self calls are allowed. Mark replies with role response and style dashed. See booking-sequence.',
   ],
   [
     'erd',
@@ -704,12 +721,98 @@ program
         if (!topic || topic === name) console.log(name + ' — ' + guide)
     }),
   )
+const starters = new Map([
+  ['architecture', 'train-reservation'],
+  ['system', 'booking-system'],
+  ['sequence', 'booking-sequence'],
+  ['erd', 'orders-erd'],
+  ['state', 'booking-state'],
+  ['use-case', 'booking-use-case'],
+  ['grid', 'booking-lanes'],
+  ['security', 'login'],
+  ['operations', 'observability'],
+  ['flow', 'workflow-loops'],
+])
+const exampleFolder = join(dirname(fileURLToPath(import.meta.url)), 'examples')
+program
+  .command('init [kind]')
+  .description('Print starter YAML or create a new file.')
+  .option('-o, --out <file>', 'create a new YAML file')
+  .action((kind = 'system', options: { out?: string }) =>
+    run(async () => {
+      const name = starters.get(kind)
+      if (!name) throw new Error('Choose a template: ' + Array.from(starters.keys()).join(', '))
+      const source = readFileSync(join(exampleFolder, name + '.yaml'), 'utf8')
+      if (options.out) writeFileSync(options.out, source, { flag: 'wx' })
+      else process.stdout.write(source)
+    }),
+  )
+
+program
+  .command('lint <input>')
+  .description('Check design and layout without changing the diagram.')
+  .option('--json', 'print structured findings')
+  .option('--strict', 'exit nonzero on warnings')
+  .action((input: string, options: { json?: boolean; strict?: boolean }) =>
+    run(async () => {
+      const { parse, normalize, diagnose, layout, selectView } = await import('@archdraw/core')
+      const { designIssues } = await import('./design.js')
+      const { checkIcons } = await import('./validation.js')
+      const document = parse(await readInput(input))
+      const ir = normalize(document)
+      checkIcons(document, ir, await iconsFor(ir.provider))
+      const view = selectView(ir)
+      const report = diagnose(view, await layout(view))
+      const issues = designIssues(ir)
+      const warnings = issues.length + report.summary.warning
+      if (options.json)
+        console.log(
+          JSON.stringify(
+            { version: 1, valid: true, warnings, issues, diagnostics: report.diagnostics },
+            null,
+            2,
+          ),
+        )
+      else {
+        for (const issue of issues) console.log(issue.code, issue.id ?? '', issue.hint)
+        for (const item of report.diagnostics) console.log(item.code, item.message, item.hint)
+        console.log(warnings + ' warnings')
+      }
+      if (options.strict && warnings) process.exitCode = 1
+    }, !!options.json),
+  )
+
+program
+  .command('views <input>')
+  .description('Render a system definition as architecture, sequence and ERD tabs.')
+  .requiredOption('-o, --out <file>', 'new offline HTML file')
+  .option('--theme <name>', 'light or dark', 'light')
+  .action((input: string, options: { out: string; theme: string }) =>
+    run(async () => {
+      if (extname(options.out).toLowerCase() !== '.html')
+        throw new Error('Choose an .html output file.')
+      const { parse, normalize, DiagramSchema, renderToHtml } = await import('@archdraw/core')
+      const { projectViews } = await import('./design.js')
+      const { tabsPage } = await import('./tabs.js')
+      const raw = parse(await readInput(input))
+      const ir = normalize(raw)
+      const theme = await themeFor(options.theme)
+      const tabs = []
+      const icons = await iconsFor(ir.provider)
+      for (const { label, document } of projectViews(DiagramSchema.parse(raw), ir)) {
+        const html = await renderToHtml(document, { icons, theme, zoomControls: true })
+        tabs.push({ label, html })
+      }
+      writeFileSync(options.out, tabsPage(tabs, ir.title ?? 'System', theme), { flag: 'wx' })
+    }),
+  )
+
 program
   .command('examples [name]')
   .description('List bundled examples or print YAML.')
   .action((name?: string) =>
     run(async () => {
-      const folder = join(dirname(fileURLToPath(import.meta.url)), 'examples')
+      const folder = exampleFolder
       const files = readdirSync(folder)
         .filter((file) => file.endsWith('.yaml'))
         .sort()
@@ -721,13 +824,25 @@ program
   )
 program
   .command('import <file>')
-  .description('Convert OpenAPI 3 paths to diagram JSON.')
+  .description('Convert OpenAPI 3, SQL DDL or Prisma models to diagram JSON.')
+  .option('--format <type>', 'openapi, sql or prisma, inferred from file extension')
   .option('--models', 'convert component object properties and local references')
-  .action((file: string, options: { models?: boolean }) =>
+  .action((file: string, options: { models?: boolean; format?: string }) =>
     run(async () => {
       const { parse, normalize } = await import('@archdraw/core/input')
       const { contractDiagram } = await import('./contracts.js')
-      const diagram = contractDiagram(parse(await readInput(file)), !!options.models)
+      const format =
+        options.format ??
+        { '.sql': 'sql', '.prisma': 'prisma' }[extname(file).toLowerCase()] ??
+        'openapi'
+      if (format !== 'sql' && format !== 'prisma' && format !== 'openapi')
+        throw new Error('Choose openapi, sql or prisma.')
+      if (options.models && format !== 'openapi') throw new Error('--models is only for OpenAPI.')
+      const source = await readInput(file)
+      const diagram =
+        format === 'openapi'
+          ? contractDiagram(parse(source), !!options.models)
+          : (await import('./models.js')).modelDiagram(source, format)
       normalize(diagram)
       console.log(JSON.stringify(diagram, null, 2))
     }),

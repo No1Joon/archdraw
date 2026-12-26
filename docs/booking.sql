@@ -1,0 +1,9 @@
+CREATE TABLE trains (
+  id INTEGER PRIMARY KEY,
+  remaining INTEGER NOT NULL
+);
+CREATE TABLE bookings (
+  id INTEGER PRIMARY KEY,
+  train_id INTEGER NOT NULL REFERENCES trains(id),
+  receipt VARCHAR(64) UNIQUE
+);
