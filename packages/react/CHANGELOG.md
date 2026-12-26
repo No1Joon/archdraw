@@ -1,5 +1,12 @@
 # @archdraw/react
 
+## 0.2.9
+
+### Patch Changes
+
+- Updated dependencies [b1b9495]
+  - @archdraw/core@0.19.0
+
 ## 0.2.8
 
 ### Patch Changes
