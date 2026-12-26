@@ -12,6 +12,8 @@ export interface FlatNode {
   shape: 'icon' | 'card'
   color?: string
   callout?: string
+  cell?: { row: number; column: number }
+  annotation?: string
   stage?: number
   table?: Sample
   columns?: TableColumn[]
@@ -37,6 +39,8 @@ export type IrEdge = Edge & { id: string }
 
 export interface Ir {
   diagram?: Diagram['diagram']
+  grid?: Diagram['grid']
+  colorKey?: Diagram['colorKey']
   provider: string
   title?: string
   subtitle?: string
@@ -178,6 +182,8 @@ export function normalize(input: unknown): Ir {
         : (entry.label ?? entry.id),
       ...(entry.color ? { color: entry.color } : {}),
       ...(entry.callout ? { callout: entry.callout } : {}),
+      ...(entry.cell ? { cell: entry.cell } : {}),
+      ...(entry.annotation ? { annotation: entry.annotation } : {}),
       ...(entry.stage ? { stage: entry.stage } : {}),
       ...(entry.table ? { table: entry.table } : {}),
       type: entry.type,
@@ -356,6 +362,58 @@ export function normalize(input: unknown): Ir {
       path.add(cursor)
     }
   }
+  const occupied = new Set<string>()
+  if (doc.grid && (doc.diagram === 'sequence' || doc.wrap || doc.entry))
+    report('Grid conflicts with sequence, wrap or entry.', 'Choose a single layout.')
+  for (const node of nodes) {
+    if (doc.grid) {
+      if (node.isGroup || node.type || node.table || node.columns || node.domain)
+        report(
+          'Grid requires text boxes.',
+          'Use labels and cells for grid nodes.',
+          nodeDetails('grid-node', node.id),
+        )
+      if (node.cell) {
+        const key = node.cell.row + '-' + node.cell.column
+        if (
+          node.cell.column > doc.grid.columns ||
+          node.cell.row > (doc.grid.lanes?.length ?? 100) ||
+          occupied.has(key)
+        )
+          report(
+            'Unavailable grid cell ' + key,
+            'Use a unique cell within the grid.',
+            nodeDetails('grid-cell', node.id, 'cell'),
+          )
+        occupied.add(key)
+      }
+    } else if (node.cell)
+      report('Cell needs grid.', 'Set grid.columns.', nodeDetails('grid-cell', node.id, 'cell'))
+    if (node.annotation && (!doc.grid || !node.cell))
+      report(
+        'Annotation needs an explicit grid cell.',
+        'Place the node in a cell.',
+        nodeDetails('grid-note', node.id, 'annotation'),
+      )
+    if (node.columns?.some((c) => c.primaryKey && c.nullable))
+      report(
+        'A primary key cannot be nullable.',
+        'Set nullable to false.',
+        nodeDetails('invalid-key', node.id, 'columns'),
+      )
+  }
+  if (doc.grid) {
+    let next = 0
+    const cols = doc.grid.columns
+    for (const n of nodes)
+      if (!n.cell) {
+        while (occupied.has(1 + Math.floor(next / cols) + '-' + ((next % cols) + 1))) next++
+        n.cell = { row: 1 + Math.floor(next / cols), column: (next % cols) + 1 }
+        if (n.cell.row > (doc.grid.lanes?.length ?? 100))
+          report('Grid is full.', 'Add rows or columns.')
+        next++
+      }
+  }
   const endpoints = new Map(nodes.map((n) => [n.id, n]))
   const steps = new Set<string>()
   for (const [index, edge] of doc.edges.entries()) {
@@ -365,17 +423,62 @@ export function normalize(input: unknown): Ir {
         'Use a single-line message without back routing.',
         edgeDetails('invalid-message', edge, index),
       )
+    if (doc.grid && (edge.from === edge.to || edge.layout === 'back'))
+      report(
+        'Invalid grid route.',
+        'Use different endpoints without back routing.',
+        edgeDetails('grid-edge', edge, index),
+      )
+    if ((edge.fromOptional || edge.toOptional) && !edge.cardinality)
+      report(
+        'Optional ends need cardinality.',
+        'Set cardinality.',
+        edgeDetails('missing-cardinality', edge, index),
+      )
+    if (edge.fragment && edge.fragments)
+      report(
+        'Use one fragment syntax.',
+        'Use fragments for nested frames.',
+        edgeDetails('invalid-fragment', edge, index),
+      )
+    if ((edge.fragments || edge.activate) && doc.diagram !== 'sequence')
+      report(
+        'Sequence fields require sequence layout.',
+        'Set diagram to sequence.',
+        edgeDetails('invalid-fragment', edge, index),
+      )
+    if (edge.fragment) edge.fragments = [edge.fragment]
+    const previous = doc.edges[index - 1]?.fragments ?? []
     if (
-      edge.fragment &&
-      (doc.diagram !== 'sequence' ||
-        (edge.fragment.kind === 'else' &&
-          !['alt', 'else'].includes(doc.edges[index - 1]?.fragment?.kind ?? '')))
+      edge.fragments?.some(
+        (frame, d, stack) =>
+          frame.kind === 'else' &&
+          (!['alt', 'else'].includes(previous[d]?.kind ?? '') ||
+            stack
+              .slice(0, d)
+              .some(
+                (ancestor, k) =>
+                  ancestor.kind !== previous[k]?.kind ||
+                  ancestor.condition !== previous[k]?.condition,
+              )),
+      )
     )
       report(
         'Invalid sequence fragment.',
-        'Use alt before else in a sequence diagram.',
-        edgeDetails('invalid-fragment', edge, index, 'fragment'),
+        'Use alt before else at the same nesting level.',
+        edgeDetails('invalid-fragment', edge, index),
       )
+    if (edge.traffic) {
+      const { rate, capacity } = edge.traffic
+      edge.label = [
+        edge.label,
+        rate + ' / ' + capacity + ' req/s',
+        rate > capacity ? 'OVERLOAD' : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')
+      if (rate > capacity) edge.color ??= '#c24132'
+    }
     for (const field of ['fromColumn', 'toColumn'] as const) {
       const endpoint = endpoints.get(field === 'fromColumn' ? edge.from : edge.to)
       if (
@@ -558,6 +661,8 @@ export function normalize(input: unknown): Ir {
   }
 
   return {
+    ...(doc.grid ? { grid: doc.grid } : {}),
+    ...(doc.colorKey ? { colorKey: doc.colorKey } : {}),
     ...(doc.diagram ? { diagram: doc.diagram } : {}),
     provider: doc.provider,
     title: doc.title,

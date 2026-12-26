@@ -28,6 +28,9 @@ export const TableColumnSchema = z
     type: ColumnText.optional().describe(
       'Data type shown beside the column name, such as uuid or numeric(12, 2). Use a single line.',
     ),
+    nullable: z.boolean().optional(),
+    unique: z.boolean().optional(),
+    index: z.boolean().optional(),
     primaryKey: z
       .boolean()
       .optional()
@@ -54,6 +57,11 @@ export const FlatNodeSchema = z
     label: z.string().optional(),
     color: Color.optional(),
     callout: ColumnText.optional(),
+    cell: z
+      .object({ row: z.number().int().min(1).max(100), column: z.number().int().min(1).max(100) })
+      .strict()
+      .optional(),
+    annotation: ColumnText.optional(),
     stage: z.number().int().positive().optional(),
     table: SampleSchema.optional(),
     /** Present on containers (VPC, subnet, account, ...). May carry `type` for a header icon. */
@@ -107,13 +115,21 @@ export const NodeEntrySchema: z.ZodType<NodeEntry> = z.lazy(() =>
   }).strict(),
 )
 
+const Fragment = z
+  .object({ kind: z.enum(['alt', 'else', 'loop', 'par']), condition: ColumnText })
+  .strict()
 export const EdgeSchema = z
   .object({
     color: Color.optional(),
     fromColumn: ColumnText.optional(),
     toColumn: ColumnText.optional(),
-    fragment: z
-      .object({ kind: z.enum(['alt', 'else', 'loop']), condition: ColumnText })
+    fragment: Fragment.optional(),
+    fragments: z.array(Fragment).min(1).max(5).optional(),
+    activate: z.boolean().optional(),
+    fromOptional: z.boolean().optional(),
+    toOptional: z.boolean().optional(),
+    traffic: z
+      .object({ rate: z.number().nonnegative(), capacity: z.number().positive() })
       .strict()
       .optional(),
     step: Id.optional(),
@@ -152,6 +168,15 @@ export const ScenarioSchema = z
   .strict()
 
 const Base = {
+  grid: z
+    .object({
+      columns: z.number().int().min(1).max(100),
+      lanes: z.array(ColumnText).min(1).max(100).optional(),
+      align: z.enum(['start', 'center', 'end']).optional(),
+    })
+    .strict()
+    .optional(),
+  colorKey: z.array(z.object({ label: ColumnText, color: Color }).strict()).optional(),
   diagram: z.enum(['architecture', 'sequence', 'erd', 'state', 'use-case', 'flow']).optional(),
   provider: z.string().default('aws'),
   title: z.string().optional(),

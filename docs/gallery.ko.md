@@ -110,3 +110,15 @@ archdraw import docs/booking.openapi.yaml --models | archdraw - -o models.png
 ![배포 파이프라인](img/cicd-gitops.png)
 
 [cicd-gitops.yaml](../examples/cicd-gitops.yaml)
+
+## 처리량과 병목
+
+![처리량과 병목](img/booking-lanes.png)
+
+[booking-lanes.yaml](../examples/booking-lanes.yaml)
+
+## 병렬 확인과 조건 분기
+
+![병렬 확인과 조건 분기](img/parallel-checks.png)
+
+[parallel-checks.yaml](../examples/parallel-checks.yaml)

@@ -17,7 +17,7 @@
 | 그룹·노드·연결 | `color` | 따옴표로 감싼 6자리 RGB 색상(예: `"#b15c22"`). 테두리 또는 연결선 색을 정한다. |
 | 텍스트 노드 | `callout` | [예매 구조](../examples/train-reservation.yaml)의 입장 스케줄러처럼 상자 하단에 한 줄 설명을 넣는다. 아이콘, 그룹, 표, 상태, 유즈케이스, 시퀀스에는 쓸 수 없다. |
 | 연결 | `fromColumn`, `toColumn` | [ERD](../examples/orders-erd.yaml)에서 출발 테이블 오른쪽과 도착 테이블 왼쪽을 지정한 컬럼 행에 고정한다. `layout: back`과 함께 쓸 수 없다. 관계의 1은 막대, N과 M은 까마귀발로 표시한다. |
-| 시퀀스 연결 | `fragment` | `{kind: loop, condition: 입장 대기 중}`처럼 쓴다. 종류와 조건이 같은 연속 메시지를 묶는다. `alt` 뒤에 `else`를 이어 붙일 수 있다. 중첩은 지원하지 않는다. 자기 호출은 `from`과 `to`에 같은 ID를 쓴다. |
+| 시퀀스 연결 | `fragment` | `{kind: loop, condition: 입장 대기 중}`처럼 쓴다. 종류와 조건이 같은 연속 메시지를 묶는다. `alt` 뒤에 `else`를 이어 붙일 수 있다. 중첩은 `fragments`를 사용한다. 자기 호출은 `from`과 `to`에 같은 ID를 쓴다. |
 
 [시퀀스 예제](../examples/booking-sequence.yaml)는 한 줄 텍스트 상자만 참여자로 받는다. 그룹, 아이콘, 도메인, 테이블, 여러 줄 메시지와 `layout: back`은 사용할 수 없다. 응답선은 `style: dashed`로 구분한다. [예제 갤러리](gallery.ko.md)
 
@@ -237,3 +237,14 @@ edges:
 문서의 `animation: none`은 HTML·GIF 전체의 간선을 정지시킨다. 간선에 명시한 `animation: flow`가 우선한다. 문서가 `flow`여도 `planned`·`blocked`는 간선에 직접 `flow`를 적지 않으면 정지한다. 문서 기본값을 생략하면 기존 동작을 유지한다. SVG·PNG는 항상 정적이다. [`examples/workflow-loops.yaml`](../examples/workflow-loops.yaml)을 참고한다.
 
 `wrap: true`인 도면은 겹친 평행 간선을 `edge-overlap`으로 추가 진단한다. 겹침 좌표와 `cause: "wrap"`을 포함하며 출발·도착점의 공통 분기 구간은 제외한다.
+
+
+## 영역과 처리량
+
+[예매 처리량](../examples/booking-lanes.yaml)처럼 문서에 `grid: {columns: 3, lanes: [접속, 입장, 예매], align: center}`를 지정한다. 행 이름은 선택 사항이다. 각 축은 1~100이며 텍스트 노드의 `cell: {row: 2, column: 1}`이 자리를 예약한다. 나머지는 빈칸을 행 순서로 채운다. 정렬은 start, center, end 중 하나다. 명시한 셀에는 `annotation`으로 아래에 한 줄 설명을 연결한다. 일반 그룹·아이콘·표·자기 호출·복귀선·줄 접기와 섞을 수 없다.
+
+연결에 `traffic: {rate: 130, capacity: 100}`를 쓰면 초당 요청량과 한도를 표시한다. 한도를 초과하면 OVERLOAD로 표시한다. 문서의 `colorKey`는 `{label, color}` 배열이다. HTML에서 Play와 Next는 입력 순으로 번호가 있는 경로를 강조한다. Compare는 각 시나리오의 활성 요소를 나란히 그린다.
+
+[병렬 처리](../examples/parallel-checks.yaml)에서 `fragments`는 바깥부터 최대 5개이며 alt, else, loop, par를 지원한다. `activate: true`는 수신자의 첫 반대 방향 응답까지 활성화 막대를 그린다. 응답이 없으면 짧은 막대로 표시한다.
+
+테이블 컬럼에는 `nullable`, `unique`, `index`를 지정한다. 복합 기본키는 해당 컬럼마다 `primaryKey: true`를 준다. 관계의 `fromOptional`과 `toOptional`은 해당 끝에 원을 붙여 0개를 허용한다.

@@ -17,7 +17,7 @@
 | Group, node or edge | `color` | Quoted six-digit RGB for the border or line, such as `"#b15c22"`. |
 | Plain box | `callout` | One line in the lower compartment of a [text box](../examples/train-reservation.yaml). Excludes icons, tables, groups, states, use cases and sequences. |
 | Edge | `fromColumn`, `toColumn` | Pin the source on the right and target on the left at named [table rows](../examples/orders-erd.yaml). Incompatible with back routing. Cardinality shows one as a bar and many as a crow's foot. |
-| Sequence edge | `fragment` | For example, `{kind: loop, condition: waiting}`. Consecutive messages with identical kind and condition share a frame. Use `alt` followed by `else` for branches. Frames cannot nest. For a self call use the same participant at both ends. |
+| Sequence edge | `fragment` | For example, `{kind: loop, condition: waiting}`. Consecutive messages with identical kind and condition share a frame. Use `alt` followed by `else` for branches. Use `fragments` for nested frames. For a self call use the same participant at both ends. |
 
 [Sequences](../examples/booking-sequence.yaml) require plain single-line participants and messages. Groups, icons, domains, tables, multiline messages and `layout: back` are rejected. Mark replies with `style: dashed`. [Gallery](gallery.md)
 
@@ -250,3 +250,14 @@ edges:
 ```
 
 Document `animation: none` makes HTML/GIF edges still. An explicit edge `animation: flow` overrides it. Document `flow` keeps `planned`/`blocked` edges still unless that edge explicitly opts in. With no document setting, existing animation defaults are preserved. SVG/PNG remain static. See [`examples/workflow-loops.yaml`](../examples/workflow-loops.yaml).
+
+
+## Lanes and throughput
+
+Use `grid: {columns: 3, lanes: [Access, Admission, Booking], align: center}` on a [plain box diagram](../examples/booking-lanes.yaml). Lane names are optional. Positions are one-based and limited to 100 rows and columns. Reserve a box with `cell: {row: 2, column: 1}` and attach a single-line `annotation` below it. Other boxes fill free cells in row order. Align with start, center or end. Groups, icons, tables, self calls, back routes and wrapping are excluded.
+
+Set edge `traffic: {rate: 130, capacity: 100}` in requests per second. OVERLOAD indicates demand above capacity. Use a document `colorKey` array of `{label, color}` entries. Play and Next highlight numbered edges in input order. Compare shows the active graph for each scenario.
+
+[Parallel checks](../examples/parallel-checks.yaml) use `fragments` ordered outermost first, up to five frames of kind alt, else, loop or par. `activate: true` marks the receiver until the first reverse response or briefly if omitted.
+
+Columns accept `nullable`, `unique` and `index`. Mark each composite key column with `primaryKey: true`. Edge `fromOptional` and `toOptional` add a circle for zero allowed records.

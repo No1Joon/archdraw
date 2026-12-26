@@ -84,7 +84,14 @@ export function tableLayout(node: FlatNode, columns: readonly TableColumn[], wid
   const max = { key: 0, name: 0, type: 0 }
   const rows = columns.map((column) => {
     const key = keyOf(column)
-    const type = column.type ?? ''
+    const type = [
+      column.type,
+      column.unique ? 'UQ' : null,
+      column.index ? 'IDX' : null,
+      column.nullable === undefined ? null : column.nullable ? 'NULL' : 'NOT NULL',
+    ]
+      .filter(Boolean)
+      .join(' · ')
     const widths = {
       key: widthOf(key, ROW_SIZE),
       name: widthOf(column.name, ROW_SIZE),

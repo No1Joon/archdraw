@@ -962,10 +962,12 @@ describe('toJsonSchema', () => {
 
     expect(Object.keys(schema.properties).sort()).toEqual([
       'animation',
+      'colorKey',
       'diagram',
       'direction',
       'edges',
       'entry',
+      'grid',
       'groups',
       'legend',
       'nodes',

@@ -1,0 +1,12 @@
+diagram: sequence
+title: 예매 전 병렬 확인
+nodes:
+  - {id: api, label: 예매 API}
+  - {id: auth, label: 인증}
+  - {id: stock, label: 재고}
+edges:
+  - {from: api, to: auth, label: 자격 확인, activate: true, step: "1", fragments: [{kind: par, condition: 사전 확인}]}
+  - {from: api, to: stock, label: 좌석 조회, activate: true, step: "2", fragments: [{kind: par, condition: 사전 확인}]}
+  - {from: auth, to: api, role: response, style: dashed, label: 자격 유효, fragments: [{kind: par, condition: 사전 확인}]}
+  - {from: stock, to: api, role: response, style: dashed, label: 잔여 좌석, fragments: [{kind: par, condition: 사전 확인}, {kind: alt, condition: 재고 있음}]}
+  - {from: stock, to: api, role: response, style: dashed, label: 매진, fragments: [{kind: par, condition: 사전 확인}, {kind: else, condition: 재고 없음}]}

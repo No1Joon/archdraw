@@ -5,6 +5,7 @@
     "edge-crossing edge:dq->emr edge:mwaa->clean": 1,
     "edge-crossing edge:mwaa->clean edge:mwaa->dbt": 1
   },
+  "booking-lanes.yaml": {},
   "booking-sequence.yaml": {},
   "booking-state.yaml": {},
   "booking-use-case.yaml": {},
@@ -53,6 +54,7 @@
   "notifications.yaml": {},
   "observability.yaml": {},
   "orders-erd.yaml": {},
+  "parallel-checks.yaml": {},
   "payment-recovery.yaml": {},
   "queue-data.yaml": {},
   "search.yaml": {},
