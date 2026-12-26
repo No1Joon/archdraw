@@ -1,5 +1,11 @@
 # archdraw
 
+## 0.20.0
+
+### Minor Changes
+
+- 74ae3ff: Create YAML starters, lint diagrams, import SQL and Prisma models and generate offline architecture, sequence and ERD tabs from one input.
+
 ## 0.19.0
 
 ### Minor Changes
