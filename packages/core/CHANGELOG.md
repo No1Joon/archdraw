@@ -1,5 +1,11 @@
 # @archdraw/core
 
+## 0.18.0
+
+### Minor Changes
+
+- aedb98e: Render numbered stages, annotated messages, sample data and sequence lifelines. Browse bundled design guides and examples or convert OpenAPI operations and component models to diagram JSON.
+
 ## 0.17.0
 
 ### Minor Changes
