@@ -1,5 +1,11 @@
 # archdraw
 
+## 0.18.1
+
+### Patch Changes
+
+- 8b1aca6: Wait for the full stdin stream when rendering, validating or importing piped documents.
+
 ## 0.18.0
 
 ### Minor Changes
