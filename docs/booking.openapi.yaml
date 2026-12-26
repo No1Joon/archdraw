@@ -1,0 +1,39 @@
+openapi: 3.0.3
+info: {title: 좌석 예매 API, version: "1.0"}
+paths:
+  /reservations:
+    post:
+      summary: 좌석 확보
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Booking'}
+      responses:
+        '201':
+          description: 예매 성공
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Receipt'}
+        '409':
+          description: 매진
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SoldOut'}
+components:
+  schemas:
+    Booking:
+      type: object
+      properties:
+        trainId: {type: string}
+        quantity: {type: integer}
+    Receipt:
+      allOf:
+        - {$ref: '#/components/schemas/Booking'}
+        - type: object
+          properties:
+            reservationId: {type: string}
+    SoldOut:
+      type: object
+      properties:
+        message: {type: string}

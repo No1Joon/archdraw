@@ -4,12 +4,29 @@
 
 `archdraw schema` 가 이 문서와 같은 계약을 JSON Schema 로 출력한다(zod 정의에서 파생 — 둘은 어긋날 수 없다).
 
+## 단계와 메시지
+
+| 위치 | 필드 | 규칙 |
+|---|---|---|
+| 문서 | `diagram` | `sequence`는 참여자와 메시지를 입력 순서로 배치한다. `architecture`, `erd`, `state`, `use-case`, `flow`는 기존 그래프 배치를 공유한다. 상태는 둥근 상자, 유즈케이스 그룹 안의 텍스트 목표는 타원으로 그린다. |
+| 문서 | `subtitle`, `legend` | 한 줄 부제와 한 줄 문자열 배열로 된 하단 범례 |
+| 그룹 | `stage` | 1 이상의 정수. 번호와 테두리 색으로 책임 영역을 구분한다. |
+| 노드 | `table` | `headers`는 열 이름 배열, `rows`는 같은 열 수의 한 줄 문자열 배열을 담은 배열이다. 각각 하나 이상 필요하며 그룹과 `columns`에는 사용할 수 없다. |
+| 연결 | `step`, `note` | 단계는 문서에서 고유한 ID 문자열이다. 숫자도 따옴표로 감싼다. S로 시작하면 주기 작업 색을 쓴다. 한 줄 해설은 단계 또는 연결 ID와 함께 하단에 표시한다. |
+| 연결 | `cardinality` | 출발점에서 도착점 순으로 `1:1`, `1:N`, `N:1`, `N:M`을 라벨에 표시한다. 컬럼 관계는 라벨에 직접 쓴다. |
+| 그룹·노드·연결 | `color` | 따옴표로 감싼 6자리 RGB 색상(예: `"#b15c22"`). 테두리 또는 연결선 색을 정한다. |
+| 텍스트 노드 | `callout` | [예매 구조](../examples/train-reservation.yaml)의 입장 스케줄러처럼 상자 하단에 한 줄 설명을 넣는다. 아이콘, 그룹, 표, 상태, 유즈케이스, 시퀀스에는 쓸 수 없다. |
+| 연결 | `fromColumn`, `toColumn` | [ERD](../examples/orders-erd.yaml)에서 출발 테이블 오른쪽과 도착 테이블 왼쪽을 지정한 컬럼 행에 고정한다. `layout: back`과 함께 쓸 수 없다. 관계의 1은 막대, N과 M은 까마귀발로 표시한다. |
+| 시퀀스 연결 | `fragment` | `{kind: loop, condition: 입장 대기 중}`처럼 쓴다. 종류와 조건이 같은 연속 메시지를 묶는다. `alt` 뒤에 `else`를 이어 붙일 수 있다. 중첩은 지원하지 않는다. 자기 호출은 `from`과 `to`에 같은 ID를 쓴다. |
+
+[시퀀스 예제](../examples/booking-sequence.yaml)는 한 줄 텍스트 상자만 참여자로 받는다. 그룹, 아이콘, 도메인, 테이블, 여러 줄 메시지와 `layout: back`은 사용할 수 없다. 응답선은 `style: dashed`로 구분한다. [예제 갤러리](gallery.ko.md)
+
 ## 최상위
 
 | 필드 | 타입 | 기본값 | 설명 |
 |---|---|---|---|
 | `provider` | `aws` \| `gcp` \| `brands` \| `basic` | `aws` | 그릴 때 쓸 아이콘 팩. CLI 는 `-p` 가 없으면 이 값을 쓰고, `-p aws,brands` 로 여러 개를 건다 |
-| `title` | string | — | SVG `<title>` 과 접근성 라벨 |
+| `title` | string | — | 화면 제목, SVG `<title>`과 접근성 라벨 |
 | `direction` | `RIGHT` \| `DOWN` | `RIGHT` | 기본 흐름 방향. 그룹에서 별도 방향을 지정할 수 있다 |
 | `entry` | string | — | 최상위 흐름의 진입 노드·그룹. 직접 자식 id만 지정 |
 | `animation` | `none` \| `flow` | — | HTML·GIF 간선 움직임의 문서 기본값. 간선의 명시적 값이 우선 |

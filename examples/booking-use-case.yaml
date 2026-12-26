@@ -1,0 +1,19 @@
+diagram: use-case
+provider: basic
+title: 예매 서비스의 사용자와 운영자
+nodes:
+  - {id: user, type: basic-user, label: 승객}
+  - {id: ops, type: basic-user-check, label: 운영자}
+groups:
+  - id: system
+    label: 예매 서비스
+    children:
+      - {id: search, label: 열차 검색}
+      - {id: reserve, label: 좌석 예매}
+      - {id: cancel, label: 예매 취소}
+      - {id: control, label: 입장 한도 조절}
+edges:
+  - {from: user, to: search}
+  - {from: user, to: reserve}
+  - {from: user, to: cancel}
+  - {from: ops, to: control}

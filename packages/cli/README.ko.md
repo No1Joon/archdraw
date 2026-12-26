@@ -32,6 +32,10 @@ archdraw <input> [-o out] [-p aws,brands] [--theme dark]  # 렌더. input 이 - 
 archdraw <input> --check                                  # 검증만. 실패 시 exit 1
 archdraw <input> --check --json                           # 자동화용 검증 보고서
 archdraw types <query> [-p aws,brands]                    # 쓸 수 있는 type 검색
+archdraw guide [topic]
+archdraw examples [name]
+archdraw examples train-reservation | archdraw - -o booking.png
+archdraw import openapi.yaml [--models] > diagram.json
 archdraw schema [--flat]                                  # 입력 계약을 JSON Schema 로
 ```
 
@@ -88,3 +92,7 @@ README에 `![Architecture](./diagram.gif)`로 넣을 수 있다. GIF는 선택�
 ## 라이선스
 
 코드는 MIT. 아이콘·폰트 자산은 각 소유자의 것이며 해당 약관을 따른다 — `NOTICE` 와 `fonts/OFL.txt` 참조.
+
+## OpenAPI에서 시작하기
+
+`archdraw import openapi.yaml | archdraw - -o api.png`는 OpenAPI 3의 인라인 HTTP 작업을 응답 코드별로 나누고 요청·응답 미디어 타입과 스키마를 표시한다. `--models`는 모델 속성과 로컬 참조를 그린다. 배열, 중첩 객체, `allOf`·`oneOf`·`anyOf`를 기호로 요약하며 스키마 중첩은 16단계까지 허용한다. 외부 파일을 읽거나 DB 키를 추론하지 않는다.

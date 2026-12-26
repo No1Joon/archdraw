@@ -6,6 +6,8 @@ A CLI and library that draws cloud architecture diagrams (SVG/PNG/GIF/HTML) from
 
 **Built for AI CLIs** — archdraw never calls an LLM. The agent writes the YAML; archdraw draws it.
 
+[Design gallery](./docs/gallery.md) · [Design guide](./docs/design.md)
+
 ![web-app example](https://raw.githubusercontent.com/No1Joon/archdraw/main/docs/img/web-app.png)
 
 That picture is [`examples/web-app.yaml`](./examples/web-app.yaml), rendered as-is.
@@ -42,6 +44,10 @@ archdraw <input> [-o out] [-p aws,brands] [--theme dark]  # render. `-` reads st
 archdraw <input> --check                                  # validate only. exits 1 on failure
 archdraw <input> --check --json                           # validation report for automation
 archdraw types <query> [-p aws,brands]                    # search the types you can use
+archdraw guide [topic]
+archdraw examples [name]
+archdraw examples train-reservation | archdraw - -o booking.png
+archdraw import openapi.yaml [--models] > diagram.json
 archdraw schema [--flat]                                  # print the input contract as JSON Schema
 archdraw tabs <input...> -o architecture.html            # combine diagrams in one tabbed HTML file
 archdraw serve <file> --watch [--port 4173]               # a live page that redraws on save
@@ -103,6 +109,36 @@ nodes:
 Every field is in [`docs/schema.md`](./docs/schema.md). For the machine-readable form, `npx archdraw schema` emits JSON Schema derived from the zod definitions, so it cannot drift from the docs.
 
 ## Examples
+
+[Choose a diagram](./docs/design.md)
+
+<details>
+<summary><a href="./examples/train-reservation.yaml">Ticket reservation and admission</a></summary>
+
+![Ticket reservation and admission](./docs/img/train-reservation.png)
+
+</details>
+
+<details>
+<summary><a href="./examples/database-tables.yaml">Order and user tables</a></summary>
+
+![Order and user tables](./docs/img/database-tables.png)
+
+</details>
+
+<details>
+<summary><a href="./examples/group-routing.yaml">Boundary ports</a></summary>
+
+![Boundary ports](./docs/img/group-routing.png)
+
+</details>
+
+<details>
+<summary><a href="./examples/workflow-loops.yaml">Review and retry</a></summary>
+
+![Review and retry](./docs/img/workflow-loops.png)
+
+</details>
 
 The syntax does not change with scale. Every picture below is YAML from `examples/`, rendered as-is.
 
@@ -285,3 +321,7 @@ CI runs the full checks on Node 22, then reuses the build and installed dependen
 The code is MIT. Icon and font assets belong to their owners and follow their own terms — see each package's `NOTICE`.
 
 After reviewing intended layout changes, run `node scripts/example-quality.mjs --update` and inspect the baseline diff. CI lists changed connections in its job summary.
+
+## Start with OpenAPI
+
+`archdraw import openapi.yaml | archdraw - -o api.png` shows inline OpenAPI 3 operations by status code with request and response media types and schemas. Use `--models` for component properties and local references. Arrays, nested objects, `allOf`, `oneOf` and `anyOf` are summarized symbolically up to 16 levels deep. External files are never fetched and database keys are not inferred.

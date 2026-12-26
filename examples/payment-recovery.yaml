@@ -1,0 +1,13 @@
+diagram: flow
+title: 결제 실패와 재고 복원
+nodes:
+  - {id: order, label: "주문"}
+  - {id: hold, label: "재고 확보"}
+  - {id: pay, label: "결제 승인 요청"}
+  - {id: done, label: "주문 확정"}
+  - {id: release, label: "재고 복원"}
+edges:
+  - {from: order, to: hold, step: "1", label: "주문 생성"}
+  - {from: hold, to: pay, step: "2", label: "확보 성공"}
+  - {from: pay, to: done, step: "3", label: "승인"}
+  - {from: pay, to: release, step: "4", label: "거절 확정", note: "응답이 없으면 먼저 결제 결과를 조회한다. 거절이 확정된 주문만 한 번 복원한다."}

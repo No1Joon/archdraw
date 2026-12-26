@@ -1,0 +1,15 @@
+title: 대기 순번과 입장 만료는 어떻게 다른가?
+direction: RIGHT
+nodes:
+  - id: waiting
+    label: 대기열 · Redis ZSET
+    table:
+      headers: [진입 시각, 사용자]
+      rows: [["10:00:00.012", "a1f3"], ["10:00:00.015", "7c2e"]]
+  - id: active
+    label: 입장 목록 · Redis ZSET
+    table:
+      headers: [만료 시각, 사용자]
+      rows: [["10:03:01.000", "a1f3"]]
+edges:
+  - {from: waiting, to: active, step: S1, label: "10:00:01 한 명 입장", note: "왼쪽은 처리 전, 오른쪽은 처리 후다. 입장 자격은 이 예에서 3분간 유효하다."}

@@ -4,12 +4,29 @@
 
 `archdraw schema` prints this same contract as JSON Schema (derived from the zod definitions — the two cannot drift apart).
 
+## Stages and messages
+
+| Scope | Field | Contract |
+|---|---|---|
+| Document | `diagram` | `sequence` orders participants and messages by input order. `architecture`, `erd`, `state`, `use-case` and `flow` share graph layout. States have rounded ends and plain goals inside use-case groups are ellipses. |
+| Document | `subtitle`, `legend` | Single-line subtitle and array of single-line footer descriptions |
+| Group | `stage` | Positive integer shown in the heading with a coloured border |
+| Leaf | `table` | Nonempty `headers` and `rows` arrays. Each row contains one single-line string per header. Mutually exclusive with `columns`. |
+| Edge | `step`, `note` | Unique ID string for a badge. Quote numbers. An initial S marks scheduled work. A single-line note appears below the graph with the step or edge ID. |
+| Edge | `cardinality` | Prefix the label with `1:1`, `1:N`, `N:1` or `N:M` from source to target. Write the join in the label. |
+| Group, node or edge | `color` | Quoted six-digit RGB for the border or line, such as `"#b15c22"`. |
+| Plain box | `callout` | One line in the lower compartment of a [text box](../examples/train-reservation.yaml). Excludes icons, tables, groups, states, use cases and sequences. |
+| Edge | `fromColumn`, `toColumn` | Pin the source on the right and target on the left at named [table rows](../examples/orders-erd.yaml). Incompatible with back routing. Cardinality shows one as a bar and many as a crow's foot. |
+| Sequence edge | `fragment` | For example, `{kind: loop, condition: waiting}`. Consecutive messages with identical kind and condition share a frame. Use `alt` followed by `else` for branches. Frames cannot nest. For a self call use the same participant at both ends. |
+
+[Sequences](../examples/booking-sequence.yaml) require plain single-line participants and messages. Groups, icons, domains, tables, multiline messages and `layout: back` are rejected. Mark replies with `style: dashed`. [Gallery](gallery.md)
+
 ## Top level
 
 | Field | Type | Default | Description |
 |---|---|---|---|
 | `provider` | `aws` \| `gcp` \| `brands` \| `basic` | `aws` | Icon packs to draw with. The CLI uses this unless `-p` is given, and `-p aws,brands` loads several |
-| `title` | string | — | The SVG `<title>` and the accessible label |
+| `title` | string | — | Visible heading, SVG `<title>` and accessible label |
 | `direction` | `RIGHT` \| `DOWN` | `RIGHT` | Default flow direction; a group may override it |
 | `entry` | string | — | Preferred first top-level node or group; must be a direct child |
 | `animation` | `none` \| `flow` | — | Document default for HTML/GIF edge motion; explicit edge values override it |

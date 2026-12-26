@@ -1,0 +1,35 @@
+title: 명절 기차표 예매 — 입장 허용과 좌석 확보
+subtitle: 입장은 예매 자격을 부여하고, 좌석은 예매 DB에서 확보한다
+legend: ["실선 · 작업과 데이터 전달  |  점선 · 자격 조회  |  S · 주기 작업"]
+direction: RIGHT
+entry: user
+nodes:
+  - { id: user, label: 예매 사용자 }
+groups:
+  - id: queue
+    stage: 1
+    label: 대기열 등록
+    children:
+      - { id: api, label: 대기열 API }
+      - { id: waiting, label: "Redis 대기열\n접속 순서" }
+  - id: admission
+    stage: 2
+    color: "#b15c22"
+    label: 입장 제어
+    children:
+      - { id: scheduler, label: 입장 스케줄러, callout: "초당 N명까지 입장", color: "#b15c22" }
+      - { id: active, label: "입장 목록\n만료 시각" }
+  - id: booking
+    stage: 3
+    label: 예매 처리
+    children:
+      - { id: reserve, label: 예매 API }
+      - { id: db, label: "예매 DB\n재고와 예매 기록" }
+edges:
+  - { from: user, to: api, step: "1", label: "등록 · 순번 조회" }
+  - { from: api, to: waiting, step: "2", label: "중복 없이 등록", note: "재접속해도 기존 순번을 유지한다." }
+  - { from: waiting, to: scheduler, step: "S1", label: "선착순 N명", note: "처리 여력에 맞춰 입장 인원을 조절한다." }
+  - { from: scheduler, to: active, step: "S2", label: "입장 허용" }
+  - { from: user, to: reserve, step: "3", label: "예매 요청" }
+  - { from: reserve, to: active, step: "4", label: "입장 자격 조회", style: dashed }
+  - { from: reserve, to: db, step: "5", label: "좌석 확보 · 기록", note: "재고 차감과 예매 기록은 한 트랜잭션에서 처리한다." }

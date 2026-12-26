@@ -1,0 +1,15 @@
+diagram: sequence
+title: 로그인과 세션 발급
+nodes:
+  - {id: browser, label: "브라우저"}
+  - {id: server, label: "웹 서버"}
+  - {id: auth, label: "인증 제공자"}
+edges:
+  - {from: browser, to: server, step: "1", label: "로그인 요청"}
+  - {from: server, to: browser, step: "2", label: "인증 페이지로 이동", role: response, style: dashed}
+  - {from: browser, to: auth, step: "3", label: "사용자 인증"}
+  - {from: auth, to: browser, step: "4", label: "인가 코드 전달", role: response, style: dashed}
+  - {from: browser, to: server, step: "5", label: "콜백"}
+  - {from: server, to: auth, step: "6", label: "코드 교환"}
+  - {from: auth, to: server, step: "7", label: "토큰 반환", role: response, style: dashed}
+  - {from: server, to: browser, step: "8", label: "세션 쿠키 발급", note: "콜백 상태와 토큰을 검증한다. 권한은 요청한 리소스마다 확인한다.", role: response, style: dashed}

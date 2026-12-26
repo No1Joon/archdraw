@@ -1,0 +1,13 @@
+diagram: state
+title: 좌석 확보 전후의 상태
+nodes:
+  - {id: wait, label: 대기}
+  - {id: in, label: 입장}
+  - {id: expired, label: 만료}
+  - {id: booked, label: 좌석 확보}
+  - {id: cancelled, label: 취소}
+edges:
+  - {from: wait, to: in, label: 입장 허용}
+  - {from: in, to: expired, label: 기한 초과}
+  - {from: in, to: booked, label: 재고 차감 성공}
+  - {from: booked, to: cancelled, label: 재고 복원}

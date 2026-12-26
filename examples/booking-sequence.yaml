@@ -1,0 +1,18 @@
+diagram: sequence
+title: 예매 요청과 응답
+nodes:
+  - {id: user, label: 사용자}
+  - {id: api, label: 예매 사이트 API}
+  - {id: store, label: 입장 목록}
+  - {id: db, label: 예매 DB}
+edges:
+  - {fragment: {kind: loop, condition: 입장 대기 중}, from: user, to: api, label: "대기 상태 조회"}
+  - {fragment: {kind: loop, condition: 입장 대기 중}, from: api, to: user, label: "대기 또는 입장 허용", role: response, style: dashed}
+  - {from: user, to: api, step: "1", label: POST /reservations}
+  - {from: api, to: store, step: "2", label: 입장 자격 조회}
+  - {from: store, to: api, label: 유효, role: response, style: dashed}
+  - {from: api, to: api, label: "만료 시각 확인"}
+  - {fragment: {kind: alt, condition: 입장 가능}, from: api, to: db, step: "3", label: 좌석 확보와 기록}
+  - {fragment: {kind: alt, condition: 입장 가능}, from: db, to: api, label: 커밋 성공, role: response, style: dashed}
+  - {fragment: {kind: alt, condition: 입장 가능}, from: api, to: user, step: "4", label: 201 Created, role: response, style: dashed, note: "매진 시 201 대신 409를 반환한다."}
+  - {fragment: {kind: else, condition: 자격 만료}, from: api, to: user, label: 403 Forbidden, role: response, style: dashed}

@@ -35,7 +35,7 @@
     "AGENTS.md"
   ],
   "scripts": {
-    "build": "tsdown src/cli.ts --format esm --clean",
+    "build": "tsdown src/cli.ts --format esm --clean && node ../../scripts/pack-examples.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

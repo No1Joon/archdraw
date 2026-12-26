@@ -1,0 +1,13 @@
+diagram: flow
+title: 알림 전송과 재시도
+nodes:
+  - {id: q, label: "알림 큐"}
+  - {id: w, label: "전송 워커"}
+  - {id: ok, label: "전송 완료"}
+  - {id: retry, label: "지연 큐"}
+  - {id: dlq, label: "DLQ"}
+edges:
+  - {from: q, to: w, step: "1", label: "소비"}
+  - {from: w, to: ok, step: "2", label: "성공"}
+  - {from: w, to: retry, step: "3", label: "일시 오류"}
+  - {from: w, to: dlq, step: "4", label: "재시도 한도 초과", note: "실패 사유를 확인한 뒤 중복 발송을 방지하는 키로 재처리한다."}

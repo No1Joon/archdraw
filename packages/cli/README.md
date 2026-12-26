@@ -32,6 +32,10 @@ archdraw <input> [-o out] [-p aws,brands] [--theme dark]  # render. `-` reads st
 archdraw <input> --check                                  # validate only. exits 1 on failure
 archdraw <input> --check --json                           # validation report for automation
 archdraw types <query> [-p aws,brands]                    # search the types you can use
+archdraw guide [topic]
+archdraw examples [name]
+archdraw examples train-reservation | archdraw - -o booking.png
+archdraw import openapi.yaml [--models] > diagram.json
 archdraw schema [--flat]                                  # print the input contract as JSON Schema
 ```
 
@@ -90,3 +94,7 @@ Rasterising uses the bundled Noto Sans KR alone and never a system font — the 
 ## Licence
 
 The code is MIT. Icon and font assets belong to their owners and follow their own terms — see `NOTICE` and `fonts/OFL.txt`.
+
+## Start with OpenAPI
+
+`archdraw import openapi.yaml | archdraw - -o api.png` shows inline OpenAPI 3 operations by status code with request and response media types and schemas. Use `--models` for component properties and local references. Arrays, nested objects, `allOf`, `oneOf` and `anyOf` are summarized symbolically up to 16 levels deep. External files are never fetched and database keys are not inferred.
