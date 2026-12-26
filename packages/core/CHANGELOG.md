@@ -1,5 +1,11 @@
 # @archdraw/core
 
+## 0.19.1
+
+### Patch Changes
+
+- ef6d584: Escape quotes when writing offline HTML controls.
+
 ## 0.19.0
 
 ### Minor Changes
