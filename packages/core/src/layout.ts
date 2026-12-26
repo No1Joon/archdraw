@@ -2,6 +2,7 @@ import type { ElkExtendedEdge, ElkNode, ElkPort } from 'elkjs'
 import ELK from 'elkjs/lib/elk.bundled.js'
 import { alignEntryPorts, clearReturnLabels, routeBackEdges } from './back-routes.js'
 import { fold, rowLength, simplify } from './fold.js'
+import { gridLayout } from './grid.js'
 import type { FlatNode, Ir, IrEdge } from './normalize.js'
 import { ROW_HEIGHT, tableLayout } from './table.js'
 
@@ -81,6 +82,7 @@ interface Arranged {
 
 /** Runs ELK over the flat IR. Group nesting becomes ELK compound nodes. */
 export async function layout(ir: Ir): Promise<ElkNode> {
+  if (ir.grid) return gridLayout(ir)
   if (ir.diagram === 'sequence') return sequenceLayout(ir)
   const childrenOf = new Map<string | null, typeof ir.nodes>()
   for (const node of ir.nodes) {
@@ -892,17 +894,15 @@ function sequenceLayout(ir: Ir): ElkNode {
   })
   let cursor = 110
   let right = 48 + box + Math.max(0, children.length - 1) * pitch
-  const edges = ir.edges.map(({ from, to, label, fragment }, i) => {
+  const edges = ir.edges.map(({ from, to, label, fragments = [] }, i) => {
     const a = positions.get(from) ?? 0
     const b = positions.get(to) ?? 0
-    const previous = ir.edges[i - 1]?.fragment
-    if (
-      fragment &&
-      (fragment.kind !== previous?.kind || fragment.condition !== previous?.condition)
-    ) {
-      cursor += 42
-      right = Math.max(right, labelWidth(fragment.condition, 14) + 130)
-    }
+    const previous = ir.edges[i - 1]?.fragments ?? []
+    const changed = fragments.findIndex(
+      (frame, d) => frame.kind !== previous[d]?.kind || frame.condition !== previous[d]?.condition,
+    )
+    if (changed >= 0) cursor += 42 * (fragments.length - changed)
+    for (const frame of fragments) right = Math.max(right, labelWidth(frame.condition, 14) + 210)
     const self = from === to
     const y = cursor
     cursor += self ? 90 : 60

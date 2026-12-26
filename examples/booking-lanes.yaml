@@ -1,0 +1,26 @@
+title: 예매 서비스 · 요청량과 처리 한도
+subtitle: 선의 숫자는 초당 요청량과 처리 한도를 뜻한다. 수치는 예시다.
+grid:
+  columns: 3
+  lanes: [접속, 입장, 예매]
+  align: center
+colorKey:
+  - {label: 처리 한도 초과, color: "#c24132"}
+  - {label: 입장 제어, color: "#197969"}
+scenarios:
+  - {id: normal, label: 정상}
+  - {id: peak, label: 트래픽 급증}
+  - {id: recovered, label: 복구}
+nodes:
+  - {id: client, label: 사용자, cell: {row: 1, column: 1}, annotation: 재접속 시 순번 유지}
+  - {id: queue, label: 대기열, cell: {row: 1, column: 2}}
+  - {id: gate, label: 입장 제어, color: "#197969", cell: {row: 2, column: 2}}
+  - {id: api, label: 예매 API, cell: {row: 2, column: 3}}
+  - {id: db, label: 예매 DB, cell: {row: 3, column: 3}}
+edges:
+  - {from: client, to: queue, step: "1", label: 등록, traffic: {rate: 800, capacity: 1000}}
+  - {from: queue, to: gate, step: "2", label: 순번 확인}
+  - {from: gate, to: api, step: "3", label: 입장, traffic: {rate: 80, capacity: 100}, when: [normal]}
+  - {from: gate, to: api, step: "3-a", label: 입장, traffic: {rate: 130, capacity: 100}, when: [peak]}
+  - {from: gate, to: api, step: "3-b", label: 유입 제한, traffic: {rate: 60, capacity: 100}, when: [recovered]}
+  - {from: api, to: db, step: "4", label: 좌석 확보}

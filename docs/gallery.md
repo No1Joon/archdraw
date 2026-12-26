@@ -110,3 +110,15 @@ archdraw import docs/booking.openapi.yaml --models | archdraw - -o models.png
 ![Deployment pipeline](img/cicd-gitops.png)
 
 [cicd-gitops.yaml](../examples/cicd-gitops.yaml)
+
+## Load and bottlenecks
+
+![Load and bottlenecks](img/booking-lanes.png)
+
+[booking-lanes.yaml](../examples/booking-lanes.yaml)
+
+## Parallel checks and alternatives
+
+![Parallel checks and alternatives](img/parallel-checks.png)
+
+[parallel-checks.yaml](../examples/parallel-checks.yaml)

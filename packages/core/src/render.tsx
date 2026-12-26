@@ -1,4 +1,5 @@
 import type { ElkExtendedEdge, ElkNode } from 'elkjs'
+import { gridMetrics } from './grid.js'
 import type { IconResolver } from './icons.js'
 import {
   CARD_ICON,
@@ -266,11 +267,13 @@ export function Diagram({
   const arrows = MARKED.filter((status) => ir.edges.some((edge) => edge.status === status))
   // The title sits above the graph rather than inside it, so ELK's box is left untouched.
   const band = (ir.title ? TITLE_BAND : 0) + (ir.subtitle ? 28 : 0)
+  const keys = ir.colorKey ?? []
   const foot = [
+    ...keys.map((k) => k.label),
     ...(ir.legend ?? []),
     ...ir.edges.flatMap((e) => (e.note ? [(e.step ?? e.id) + '   ' + e.note] : [])),
   ]
-  const footerWidth = foot.reduce((w, t) => Math.max(w, labelWidth(t, 15) + 48), 0)
+  const footerWidth = foot.reduce((w, t) => Math.max(w, labelWidth(t, 15) + 68), 0)
   const width = Math.max(
     root.width ?? 0,
     footerWidth,
@@ -334,10 +337,21 @@ export function Diagram({
           {ir.subtitle}
         </text>
       ) : null}
+      {keys.map((k, i) => (
+        <rect
+          key={k.label + i}
+          x={24}
+          y={height - (foot.length - i) * 28 + 5}
+          width={13}
+          height={13}
+          rx={3}
+          fill={k.color}
+        />
+      ))}
       {foot.map((line, i) => (
         <text
           key={String(i) + line}
-          x={24}
+          x={keys[i] ? 46 : 24}
           y={height - (foot.length - i) * 28 + 17}
           fontSize={15}
           fill={theme.text}
@@ -363,43 +377,87 @@ export function Diagram({
             })
           : null}
         {ir.diagram === 'sequence'
-          ? ir.edges.map(({ fragment }, i) => {
-              if (!fragment) return null
-              const matches = (j: number) =>
-                ir.edges[j]?.fragment?.kind === fragment.kind &&
-                ir.edges[j]?.fragment?.condition === fragment.condition
-              if (matches(i - 1)) return null
-              let last = i
-              while (matches(last + 1)) last++
-              const top = (root.edges?.[i]?.sections?.[0]?.startPoint.y ?? 0) - 72
-              const bottom = (root.edges?.[last]?.sections?.[0]?.endPoint.y ?? 0) + 14
+          ? ir.edges.flatMap((edge, i) =>
+              (edge.fragments ?? []).map((fragment, d) => {
+                const same = (j: number) =>
+                  edge.fragments
+                    ?.slice(0, d + 1)
+                    .every(
+                      (f, k) =>
+                        ir.edges[j]?.fragments?.[k]?.kind === f.kind &&
+                        ir.edges[j]?.fragments?.[k]?.condition === f.condition,
+                    )
+                if (same(i - 1)) return null
+                let last = i
+                while (same(last + 1)) last++
+                const inset = 8 + d * 9
+                const top =
+                  (root.edges?.[i]?.sections?.[0]?.startPoint.y ?? 0) -
+                  72 -
+                  42 * ((edge.fragments?.length ?? 1) - d - 1)
+                const bottom =
+                  (root.edges?.[last]?.sections?.[0]?.endPoint.y ?? 0) +
+                  12 +
+                  5 * ((ir.edges[last]?.fragments?.length ?? 1) - 1 - d)
+                return (
+                  <g key={i + '-' + d} data-fragment={fragment.kind}>
+                    <rect
+                      x={inset}
+                      y={top}
+                      width={(root.width ?? 0) - inset * 2}
+                      height={bottom - top}
+                      rx={6}
+                      fill="none"
+                      stroke={theme.mutedText}
+                      strokeDasharray={fragment.kind === 'else' ? '5 4' : undefined}
+                    />
+                    <rect
+                      x={inset + 1}
+                      y={top + 1}
+                      width={(root.width ?? 0) - inset * 2 - 2}
+                      height={30}
+                      rx={5}
+                      fill={theme.groupFill}
+                    />
+                    <text
+                      x={inset + 11}
+                      y={top + 21}
+                      fill={theme.text}
+                      fontWeight={600}
+                      fontSize={14}
+                    >
+                      {fragment.kind + '  [' + fragment.condition + ']'}
+                    </text>
+                  </g>
+                )
+              }),
+            )
+          : null}
+        {ir.diagram === 'sequence'
+          ? ir.edges.map((e, i) => {
+              if (!e.activate) return null
+              const at = root.edges?.[i]?.sections?.[0]?.endPoint
+              if (!at) return null
+              const end = ir.edges.findIndex(
+                (reply, j) =>
+                  j > i && reply.from === e.to && reply.to === e.from && reply.role === 'response',
+              )
+              const until = root.edges?.[end]?.sections?.[0]?.startPoint.y ?? at.y + 30
               return (
-                <g key={ir.edges[i]?.id} data-fragment={fragment.kind}>
-                  <rect
-                    x={10}
-                    y={top}
-                    width={(root.width ?? 0) - 20}
-                    height={bottom - top}
-                    rx={6}
-                    fill="none"
-                    stroke={theme.mutedText}
-                    strokeDasharray={fragment.kind === 'else' ? '5 4' : undefined}
-                  />
-                  <rect
-                    x={11}
-                    y={top + 1}
-                    width={(root.width ?? 0) - 22}
-                    height={30}
-                    rx={5}
-                    fill={theme.groupFill}
-                  />
-                  <text x={21} y={top + 21} fill={theme.text} fontWeight={600} fontSize={14}>
-                    {fragment.kind + '  [' + fragment.condition + ']'}
-                  </text>
-                </g>
+                <rect
+                  key={e.id}
+                  data-activation={e.to}
+                  x={at.x - 5}
+                  y={at.y}
+                  width={10}
+                  height={until - at.y}
+                  fill={theme.groupFill}
+                  stroke={theme.mutedText}
+                />
               )
             })
           : null}
+        {ir.grid ? <GridBackground ir={ir} root={root} theme={theme} /> : null}
         <Container
           node={root}
           byId={byId}
@@ -966,7 +1024,9 @@ function EdgePath({
   return (
     <g
       data-edge-id={meta?.id}
-      {...(scenes ? { 'data-from': meta?.from, 'data-to': meta?.to } : {})}
+      {...(scenes || meta?.step
+        ? { 'data-step': meta?.step, 'data-from': meta?.from, 'data-to': meta?.to }
+        : {})}
       {...(meta?.status ? { 'data-status': meta.status } : {})}
       {...sceneMarks(scenes, meta?.when)}
     >
@@ -977,7 +1037,9 @@ function EdgePath({
         // Faint for a line that is not there yet. On the element, not the stroke, so the
         // arrowhead fades with it. `blocked` keeps full weight: it is a thing to look at.
         opacity={meta?.status === 'planned' ? 0.55 : undefined}
-        strokeWidth={1.5}
+        strokeWidth={
+          meta?.traffic ? 1.5 + Math.min(4, (3 * meta.traffic.rate) / meta.traffic.capacity) : 1.5
+        }
         strokeDasharray={meta?.style === 'dashed' ? '1 5' : undefined}
         strokeLinecap={meta?.style === 'dashed' ? 'round' : undefined}
         markerEnd={
@@ -1000,7 +1062,12 @@ function EdgePath({
                 key={i ? 'target' : 'source'}
                 data-end={many ? 'many' : 'one'}
                 transform={`translate(${p.x},${p.y}) rotate(${angle})`}
-                d={many ? 'M0 -7L13 0L0 7' : 'M8 -7V7'}
+                d={
+                  (many ? 'M0 -7L13 0L0 7' : 'M8 -7V7') +
+                  ((i ? meta.toOptional : meta.fromOptional)
+                    ? ' M14 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0'
+                    : '')
+                }
                 fill="none"
                 stroke={meta.color ?? theme.edge}
                 strokeWidth={1.7}
@@ -1083,4 +1150,58 @@ function midpoint(points: Point[]): Point {
     run += length
   }
   return last
+}
+
+function GridBackground({ ir, root, theme }: { ir: Ir; root: ElkNode; theme: Theme }) {
+  const { left, rowHeight } = gridMetrics(ir)
+  return (
+    <g>
+      {ir.grid?.lanes?.map((lane, i) => (
+        <g key={lane + i} transform={`translate(12,${20 + i * rowHeight})`}>
+          <rect
+            width={(root.width ?? 0) - 24}
+            height={rowHeight - 5}
+            rx={10}
+            fill={i % 2 ? theme.background : theme.groupFill}
+            stroke={theme.groupStroke}
+          />
+          <text
+            x={left / 2}
+            y={rowHeight / 2}
+            fontSize={16}
+            textAnchor="middle"
+            fontWeight={600}
+            fill={theme.text}
+          >
+            {lane}
+          </text>
+        </g>
+      ))}
+      {root.children?.map((box, i) => {
+        const node = ir.nodes[i]
+        if (!node?.annotation) return null
+        const w = box.width ?? 0
+        return (
+          <g
+            key={node.id}
+            transform={`translate(${box.x ?? 0},${(box.y ?? 0) + (box.height ?? 0)})`}
+          >
+            <path d={`M${w / 2} 0v16`} stroke={theme.mutedText} strokeDasharray="3 3" />
+            <rect
+              y={16}
+              width={w}
+              height={34}
+              rx={6}
+              fill={theme.background}
+              stroke={node.color ?? theme.mutedText}
+              strokeDasharray="4 3"
+            />
+            <text x={w / 2} y={38} textAnchor="middle" fontSize={14} fill={theme.text}>
+              {node.annotation}
+            </text>
+          </g>
+        )
+      })}
+    </g>
+  )
 }

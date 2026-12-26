@@ -95,3 +95,49 @@ it('draws escaped callouts and limits colors to hex RGB', async () => {
   expect(svg).toContain('stroke="#123456"')
   expect(() => normalize({ nodes: [{ id: 'x', color: 'url(#x)' }] })).toThrow(DiagramError)
 })
+
+it('places cells in swimlanes, checks collisions and highlights overload', async () => {
+  const grid = { columns: 2, lanes: ['client', 'server'] }
+  const cell = { row: 2, column: 2 }
+  const diagram = {
+    grid,
+    nodes: [{ id: 'b', cell, annotation: 'Store' }, { id: 'a' }],
+    edges: [{ ...edge, traffic: { rate: 11, capacity: 10 } }],
+  }
+  const svg = await renderToSvg(diagram)
+  for (const label of ['client', 'server', 'Store', 'OVERLOAD']) expect(svg).toContain(label)
+  expect(() => normalize({ ...diagram, nodes: nodes.map((n) => ({ ...n, cell })) })).toThrow(
+    /grid cell/,
+  )
+  expect(() => normalize({ ...diagram, grid: { columns: 1 } })).toThrow(/grid cell/)
+})
+it('nests alternatives in parallel frames and renders activation bars', async () => {
+  const parallel = { kind: 'par', condition: 'fanout' }
+  const svg = await renderToSvg({
+    diagram: 'sequence',
+    nodes,
+    edges: [
+      { ...edge, activate: true, fragments: [parallel, { kind: 'alt', condition: 'ok' }] },
+      {
+        from: 'b',
+        to: 'a',
+        role: 'response',
+        fragments: [parallel, { kind: 'else', condition: 'error' }],
+      },
+    ],
+  })
+  expect(svg.match(/data-fragment=/g)).toHaveLength(3)
+  expect(svg).toContain('data-activation="b"')
+})
+it('displays nullable, unique and indexed columns and rejects nullable primary keys', async () => {
+  const columns = [
+    { name: 'id', primaryKey: true },
+    { name: 'code', unique: true, index: true, nullable: true },
+  ]
+  expect(await renderToSvg({ nodes: [{ id: 't', columns }] })).toContain('UQ · IDX · NULL')
+  expect(() =>
+    normalize({
+      nodes: [{ id: 't', columns: [{ name: 'id', primaryKey: true, nullable: true }] }],
+    }),
+  ).toThrow(/primary key/)
+})

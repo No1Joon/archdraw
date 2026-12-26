@@ -66,6 +66,7 @@ const focus = document.getElementById('focus')
 const collapsed = new Set(data.options.collapsed || data.ir.nodes.filter((n) => n.collapsed).map((n) => n.id))
 let generation = 0
 const show = async (id, refit = true) => {
+  resetPlayback()
   selected = id
   const revision = ++generation
   document.getElementById('view-status').textContent = 'Drawing…'
@@ -74,6 +75,7 @@ const show = async (id, refit = true) => {
     const markup = await ArchdrawViewer.renderView(data.ir, data.icons, data.theme,
       { scenario: id, focus: !!focus?.checked, collapsed: [...collapsed] })
     if (revision !== generation) return
+    resetPlayback()
     stage.innerHTML = markup
     art = stage.firstElementChild
     for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.scene === id))
@@ -96,6 +98,60 @@ document.getElementById('collapse-all')?.addEventListener('click', () => {
   data.ir.nodes.filter((n) => n.isGroup).forEach((n) => collapsed.add(n.id)); show(selected)
 })
 document.getElementById('expand-all')?.addEventListener('click', () => { collapsed.clear(); show(selected) })
+const play=document.getElementById('play')
+const stepStatus=document.getElementById('step-status')
+let timer,stepIndex=-1
+const pause=()=>{
+ clearInterval(timer)
+ timer=undefined
+ if(play)play.textContent='Play'
+}
+const resetPlayback=()=>{
+ pause()
+ stepIndex=-1
+ if(stepStatus)stepStatus.textContent=''
+ art.querySelectorAll('[data-dim]').forEach(el=>el.removeAttribute('data-dim'))
+}
+const advance=()=>{
+ const edges=[...art.querySelectorAll('[data-edge-id]')]
+ const active=edges.filter(el=>el.hasAttribute('data-step')&&(!el.dataset.when||el.dataset.when.split(' ').includes(selected)))
+ if(!active.length){resetPlayback();return}
+ const target=active[++stepIndex%active.length]
+ for(const el of edges)el.toggleAttribute('data-dim',el!==target)
+ for(const el of art.querySelectorAll('[data-node-id]')){
+   const id=el.dataset.nodeId
+   el.toggleAttribute('data-dim',!el.querySelector('[data-node-id]')&&id!==target.dataset.from&&id!==target.dataset.to)
+ }
+ stepStatus.textContent=target.dataset.step+' · '+(target.querySelector('text:last-of-type')?.textContent||'')
+ if(stepIndex%active.length===active.length-1)pause()
+}
+play?.addEventListener('click',()=>{
+ if(timer){pause();return}
+ play.textContent='Pause'
+ timer=setInterval(advance,1800)
+ advance()
+})
+document.getElementById('next-step')?.addEventListener('click',()=>{pause();advance()})
+document.getElementById('reset-steps')?.addEventListener('click',resetPlayback)
+const compare=document.getElementById('comparison')
+document.getElementById('compare')?.addEventListener('click',async()=>{
+ resetPlayback()
+ compare.showModal()
+ const list=compare.querySelector('div')
+ list.replaceChildren()
+ for(const scenario of data.ir.scenarios){
+  const section=document.createElement('section')
+  const heading=document.createElement('h3')
+  heading.textContent=scenario.label||scenario.id
+  section.append(heading)
+  list.append(section)
+  const panel=section.attachShadow({mode:'open'})
+  try{
+   const svg=await ArchdrawViewer.renderView(data.ir,data.icons,data.theme,{scenario:scenario.id,focus:true,collapsed:[...collapsed]})
+   panel.innerHTML='<style>svg[role=img]{width:100%;height:auto}</style><slot></slot>'+svg
+  }catch(error){section.textContent=error.message; panel.innerHTML='<slot></slot>'}
+ }
+})
 if (buttons.length && !data.options.scenario) show(selected, false)
 const download = (blob, extension) => {
   const url = URL.createObjectURL(blob)
@@ -180,12 +236,14 @@ font:inherit;font-size:1rem;color:${theme.text};background:transparent}
 @media(max-width:560px){#zoom-controls ~ #legend{left:12px;bottom:70px;flex-wrap:wrap}}`
 }
 
-function scenesHtml(scenarios: Scenario[], options: ViewOptions): string {
+function scenesHtml(scenarios: Scenario[], options: ViewOptions, steps: boolean): string {
   const button = (scenario: Scenario) =>
     `<button type="button" data-scene="${escape(scenario.id)}" aria-pressed="${scenario.id === options.scenario}">${escape(scenario.label ?? scenario.id)}</button>`
   return `<div id="scenes" data-initial="${escape(options.scenario ?? scenarios[0]?.id ?? '')}">${scenarios.map(button).join('')}
 ${scenarios.length ? `<label><input id="focus" type="checkbox" ${options.focus ? 'checked' : ''}>Focus</label>` : ''}
 <button id="export-svg" type="button">Export SVG</button><button id="export-png" type="button">Export PNG</button>
+${steps ? '<button id="play" type="button">Play</button><button id="next-step" type="button">Next</button><button id="reset-steps" type="button">Reset</button><span id="step-status" aria-live="polite"></span>' : ''}
+${scenarios.length > 1 ? '<button id="compare" type="button">Compare</button>' : ''}
 <span id="view-status" role="status"></span></div>`
 }
 
@@ -217,7 +275,10 @@ export function page(
   live = false,
   data?: PageData,
 ): string {
-  const interactive = !!data && (scenarios.length > 0 || data.ir.nodes.some((node) => node.isGroup))
+  const steps = !!data?.ir.edges.some((e) => e.step)
+  const zoom = data?.zoomControls || steps
+  const interactive =
+    !!data && (steps || scenarios.length > 0 || data.ir.nodes.some((node) => node.isGroup))
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -243,15 +304,21 @@ background:${theme.background};color:#cf222e;border:1px solid #cf222e}
 #scenes button[aria-pressed="true"]{background:${theme.flow ?? '#1f6feb'};border-color:${
     theme.flow ?? '#1f6feb'
   };color:#fff}
-${data?.zoomControls ? zoomStyles(theme) : ''}
+#stage [data-dim]{opacity:.14}
+#step-status{font-size:13px;padding:6px}
+#comparison{width:94vw;max-width:94vw;background:${theme.background};color:${theme.text};border:1px solid ${theme.groupStroke};border-radius:12px}
+#comparison>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(370px,100%),1fr));gap:16px}
+#comparison::backdrop{background:#1119}
+${zoom ? zoomStyles(theme) : ''}
 </style>
 </head>
 <body>
 <div id="stage">${svg}</div>
-${data?.zoomControls ? ZOOM_CONTROLS : '<p id="hint">drag to pan · scroll to zoom · double-click to fit</p>'}
+${zoom ? ZOOM_CONTROLS : '<p id="hint">drag to pan · scroll to zoom · double-click to fit</p>'}
 ${legend ? legendHtml(theme) : ''}
-${interactive && data ? scenesHtml(scenarios, data.options) + groupsHtml(data.ir, data.options) : ''}
-<script id="views" type="application/json">${JSON.stringify(data ? { ...data, theme } : {}).replaceAll('<', '\\u003c')}</script>
+${interactive && data ? scenesHtml(scenarios, data.options, steps) + groupsHtml(data.ir, data.options) : ''}
+${scenarios.length > 1 ? '<dialog id="comparison" aria-label="Compare scenarios"><form method="dialog"><button>Close</button></form><div></div></dialog>' : ''}
+<script id="views"  type="application/json">${JSON.stringify(data ? { ...data, theme } : {}).replaceAll('<', '\\u003c')}</script>
 <script>${SCRIPT}<\/script>
 ${interactive ? `<script>${viewerRuntime.replace(/<\/script/gi, '<\\/script')}</script><script>${SCENE_SCRIPT}<\/script>` : ''}${
   live ? `\n<pre id="error" hidden></pre>\n<script>${LIVE_SCRIPT}<\/script>` : ''
