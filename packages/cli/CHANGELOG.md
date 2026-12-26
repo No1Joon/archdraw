@@ -1,5 +1,16 @@
 # archdraw
 
+## 0.19.0
+
+### Minor Changes
+
+- b1b9495: Add grid and swimlane layouts, traffic labels, nested sequence frames, ERD constraints and offline step playback and scenario comparison.
+
+### Patch Changes
+
+- Updated dependencies [b1b9495]
+  - @archdraw/core@0.19.0
+
 ## 0.18.1
 
 ### Patch Changes
