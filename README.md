@@ -44,6 +44,10 @@ archdraw <input> [-o out] [-p aws,brands] [--theme dark]  # render. `-` reads st
 archdraw <input> --check                                  # validate only. exits 1 on failure
 archdraw <input> --check --json                           # validation report for automation
 archdraw types <query> [-p aws,brands]                    # search the types you can use
+archdraw init [kind] [-o new.yaml]
+archdraw lint <input> [--json] [--strict]
+archdraw views <input> -o new.html
+archdraw import <input> --format sql|prisma|openapi
 archdraw guide [topic]
 archdraw examples [name]
 archdraw examples train-reservation | archdraw - -o booking.png
@@ -322,6 +326,28 @@ The code is MIT. Icon and font assets belong to their owners and follow their ow
 
 After reviewing intended layout changes, run `node scripts/example-quality.mjs --update` and inspect the baseline diff. CI lists changed connections in its job summary.
 
+## Generate architecture, sequence and ERD views
+
+Start with the booking template and save three tabs in one HTML file. Choose new filenames to preserve existing work.
+
+```sh
+archdraw init system -o booking.yaml
+archdraw lint booking.yaml --json
+archdraw views booking.yaml -o booking.html
+```
+
+Choose system, architecture, sequence, erd, state, use-case, grid, flow, security or operations with `init`. Omit the output filename to print YAML. See `guide` for design criteria.
+
+`views` takes an architecture document with at least one table and one message. Nodes with columns form the ERD. Edges between tables with `fromColumn`, `toColumn` or `cardinality` describe relationships. Edges without these markers become sequence messages in input order. Derived views combine scenarios.
+
+`lint` checks for missing titles, isolated nodes, unlabelled actions, unlinked foreign keys, overload and layout issues. Warnings are advisory by default. Use `--strict` to return exit code 1 on warnings.
+
 ## Start with OpenAPI
 
 `archdraw import openapi.yaml | archdraw - -o api.png` shows inline OpenAPI 3 operations by status code with request and response media types and schemas. Use `--models` for component properties and local references. Arrays, nested objects, `allOf`, `oneOf` and `anyOf` are summarized symbolically up to 16 levels deep. External files are never fetched and database keys are not inferred.
+
+### Import SQL or Prisma models
+
+Run `archdraw import schema.sql | archdraw - -o erd.png` or `archdraw import schema.prisma`. Specify `archdraw import - --format sql` for stdin. No statements are executed and no database is contacted.
+
+SQL accepts unquoted CREATE TABLE definitions with simple types, length and precision, PK, FK, UNIQUE and NOT NULL. Default expressions and ALTER TABLE are unsupported. Prisma supports one scalar field per line, explicit fields/references relations, single-column indexes and uniqueness, and composite primary keys. Implicit many-to-many relations and physical name mappings are omitted.

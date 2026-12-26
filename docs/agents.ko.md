@@ -175,6 +175,28 @@ CLI는 `--collapse all`, `--collapse project,other`, `--expand-all`을 제공한
 
 HTML·GIF에서 정적 워크플로는 문서에 `animation: none`을 쓴다. 명시적인 간선 `animation: flow`가 우선한다. 문서가 `flow`여도 planned·blocked 간선은 직접 `flow`를 쓰기 전까지 정지한다. 문서에서 생략하면 기존 기본값을 따른다. `--diagnostics`는 공통 끝점 구간을 제외한 줄 접기 평행 중첩선을 `edge-overlap`으로 보고한다. 검증에는 `invalid-entry`·`invalid-back-edge`, 실제 배치 실패에는 `routing-failed`가 추가될 수 있다.
 
+## 한 정의에서 구조도·시퀀스·ERD 만들기
+
+예매 예제로 시작해 세 탭을 한 HTML에 저장한다. 파일 이름이 이미 사용 중이면 다른 이름을 선택한다.
+
+```sh
+archdraw init system -o booking.yaml
+archdraw lint booking.yaml --json
+archdraw views booking.yaml -o booking.html
+```
+
+`init`은 system, architecture, sequence, erd, state, use-case, grid, flow, security, operations 중 하나를 받는다. 출력 경로를 생략하면 YAML을 표준 출력으로 보낸다. `guide`로 작성 기준을 살펴본다.
+
+`views`는 구조도 입력에서 컬럼이 있는 노드를 ERD에 포함한다. `fromColumn`, `toColumn`, `cardinality` 중 하나가 있는 테이블 간 연결은 관계이며, 관계 표시가 없는 연결은 입력 순서대로 시퀀스 메시지가 된다. 한 개 이상의 테이블과 메시지가 필요하다. 시퀀스와 ERD에는 전체 시나리오의 항목이 합쳐진다.
+
+`lint`는 고립된 노드, 누락된 제목·작업명, 연결 없는 외래키, 처리 한도 초과, 배치 경고를 점검한다. 유효한 입력은 경고가 있어도 성공하며 `--strict`는 경고가 있으면 종료 코드 1을 반환한다.
+
 ## OpenAPI에서 시작하기
 
 `archdraw import openapi.yaml | archdraw - -o api.png`는 OpenAPI 3의 인라인 HTTP 작업을 응답 코드별로 나누고 요청·응답 미디어 타입과 스키마를 표시한다. `--models`는 모델 속성과 로컬 참조를 그린다. 배열, 중첩 객체, `allOf`·`oneOf`·`anyOf`를 기호로 요약하며 스키마 중첩은 16단계까지 허용한다. 외부 파일을 읽거나 DB 키를 추론하지 않는다.
+
+### SQL·Prisma 모델 가져오기
+
+`archdraw import schema.sql | archdraw - -o erd.png` 또는 `archdraw import schema.prisma`를 사용한다. 표준 입력은 `archdraw import - --format sql`처럼 형식을 지정한다. 입력을 실행하거나 DB에 접속하지 않는다.
+
+SQL은 따옴표 없는 CREATE TABLE의 단순 타입, 길이·정밀도, PK·FK·UNIQUE·NOT NULL을 읽는다. 기본값 식과 ALTER TABLE은 지원하지 않는다. Prisma는 한 줄에 하나씩 작성한 스칼라 필드, 명시적 관계(fields와 references), 단일 컬럼 인덱스와 유일성, 복합 기본키를 읽는다. 암시적 다대다 관계나 물리적 이름 매핑은 변환하지 않는다.

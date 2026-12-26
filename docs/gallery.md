@@ -122,3 +122,23 @@ archdraw import docs/booking.openapi.yaml --models | archdraw - -o models.png
 ![Parallel checks and alternatives](img/parallel-checks.png)
 
 [parallel-checks.yaml](../examples/parallel-checks.yaml)
+
+## Generate architecture, sequence and ERD views
+
+Start with the booking template and save three tabs in one HTML file. Choose new filenames to preserve existing work.
+
+```sh
+archdraw init system -o booking.yaml
+archdraw lint booking.yaml --json
+archdraw views booking.yaml -o booking.html
+```
+
+Choose system, architecture, sequence, erd, state, use-case, grid, flow, security or operations with `init`. Omit the output filename to print YAML. See `guide` for design criteria.
+
+`views` takes an architecture document with at least one table and one message. Nodes with columns form the ERD. Edges between tables with `fromColumn`, `toColumn` or `cardinality` describe relationships. Edges without these markers become sequence messages in input order. Derived views combine scenarios.
+
+`lint` checks for missing titles, isolated nodes, unlabelled actions, unlinked foreign keys, overload and layout issues. Warnings are advisory by default. Use `--strict` to return exit code 1 on warnings.
+
+![Booking](img/booking-system.png)
+
+[booking-system.yaml](../examples/booking-system.yaml) · [SQL](booking.sql) · [Prisma](booking.prisma)

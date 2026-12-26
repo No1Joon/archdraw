@@ -32,6 +32,10 @@ archdraw <input> [-o out] [-p aws,brands] [--theme dark]  # 렌더. input 이 - 
 archdraw <input> --check                                  # 검증만. 실패 시 exit 1
 archdraw <input> --check --json                           # 자동화용 검증 보고서
 archdraw types <query> [-p aws,brands]                    # 쓸 수 있는 type 검색
+archdraw init [kind] [-o new.yaml]
+archdraw lint <input> [--json] [--strict]
+archdraw views <input> -o new.html
+archdraw import <input> --format sql|prisma|openapi
 archdraw guide [topic]
 archdraw examples [name]
 archdraw examples train-reservation | archdraw - -o booking.png
@@ -93,6 +97,28 @@ README에 `![Architecture](./diagram.gif)`로 넣을 수 있다. GIF는 선택�
 
 코드는 MIT. 아이콘·폰트 자산은 각 소유자의 것이며 해당 약관을 따른다 — `NOTICE` 와 `fonts/OFL.txt` 참조.
 
+## 한 정의에서 구조도·시퀀스·ERD 만들기
+
+예매 예제로 시작해 세 탭을 한 HTML에 저장한다. 파일 이름이 이미 사용 중이면 다른 이름을 선택한다.
+
+```sh
+archdraw init system -o booking.yaml
+archdraw lint booking.yaml --json
+archdraw views booking.yaml -o booking.html
+```
+
+`init`은 system, architecture, sequence, erd, state, use-case, grid, flow, security, operations 중 하나를 받는다. 출력 경로를 생략하면 YAML을 표준 출력으로 보낸다. `guide`로 작성 기준을 살펴본다.
+
+`views`는 구조도 입력에서 컬럼이 있는 노드를 ERD에 포함한다. `fromColumn`, `toColumn`, `cardinality` 중 하나가 있는 테이블 간 연결은 관계이며, 관계 표시가 없는 연결은 입력 순서대로 시퀀스 메시지가 된다. 한 개 이상의 테이블과 메시지가 필요하다. 시퀀스와 ERD에는 전체 시나리오의 항목이 합쳐진다.
+
+`lint`는 고립된 노드, 누락된 제목·작업명, 연결 없는 외래키, 처리 한도 초과, 배치 경고를 점검한다. 유효한 입력은 경고가 있어도 성공하며 `--strict`는 경고가 있으면 종료 코드 1을 반환한다.
+
 ## OpenAPI에서 시작하기
 
 `archdraw import openapi.yaml | archdraw - -o api.png`는 OpenAPI 3의 인라인 HTTP 작업을 응답 코드별로 나누고 요청·응답 미디어 타입과 스키마를 표시한다. `--models`는 모델 속성과 로컬 참조를 그린다. 배열, 중첩 객체, `allOf`·`oneOf`·`anyOf`를 기호로 요약하며 스키마 중첩은 16단계까지 허용한다. 외부 파일을 읽거나 DB 키를 추론하지 않는다.
+
+### SQL·Prisma 모델 가져오기
+
+`archdraw import schema.sql | archdraw - -o erd.png` 또는 `archdraw import schema.prisma`를 사용한다. 표준 입력은 `archdraw import - --format sql`처럼 형식을 지정한다. 입력을 실행하거나 DB에 접속하지 않는다.
+
+SQL은 따옴표 없는 CREATE TABLE의 단순 타입, 길이·정밀도, PK·FK·UNIQUE·NOT NULL을 읽는다. 기본값 식과 ALTER TABLE은 지원하지 않는다. Prisma는 한 줄에 하나씩 작성한 스칼라 필드, 명시적 관계(fields와 references), 단일 컬럼 인덱스와 유일성, 복합 기본키를 읽는다. 암시적 다대다 관계나 물리적 이름 매핑은 변환하지 않는다.
