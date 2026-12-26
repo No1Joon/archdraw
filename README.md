@@ -18,7 +18,7 @@ npx archdraw examples/web-app.yaml -o web-app.png
 
 ## Getting started
 
-Requires Node.js 22.23.5+ (22.x), 24.22.3+ (24.x), or 26.13.1+ (26.x). No install needed:
+Requires Node.js 22.24.0+ (22.x), 24.24.0+ (24.x), or 26.15.1+ (26.x). No install needed:
 
 ```bash
 cat <<'YAML' | npx archdraw - -o out.png
@@ -316,7 +316,7 @@ node scripts/example-quality.mjs  # compare routing warnings for every example
 pnpm changeset      # propose a version
 ```
 
-Node 22.23.5, pnpm 10. Run `fnm install` and `fnm use` to select the version in `.node-version` before `pnpm install`. CI and npm publishing read the same file. Workspace installs enforce the Node requirement with `engine-strict=true`. `pnpm icons:sync` uses `unzip`.
+Node 22.24.0, pnpm 10. Run `fnm install` and `fnm use` to select the version in `.node-version` before `pnpm install`. CI and npm publishing read the same file. Workspace installs enforce the Node requirement with `engine-strict=true`. `pnpm icons:sync` uses `unzip`.
 
 CI runs the full checks on Node 22, then reuses the build and installed dependencies for CLI runtime smoke checks on Node 24 and 26. It does not repeat the full suite or rebuild on those versions. Transitive security patches for Vite and launch-editor are pinned in `pnpm.overrides`.
 

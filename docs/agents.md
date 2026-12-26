@@ -4,7 +4,7 @@
 
 archdraw never calls an LLM. **The agent writes the YAML; archdraw draws it.**
 
-Requires Node.js 22.23.5+ (22.x), 24.22.3+ (24.x), or 26.13.1+ (26.x).
+Requires Node.js 22.24.0+ (22.x), 24.24.0+ (24.x), or 26.15.1+ (26.x).
 
 Run `archdraw guide` to choose a view and `archdraw examples booking-sequence` to inspect a working input. Use group `stage`, edge `step` (string) and `note`, and document `legend`.
 

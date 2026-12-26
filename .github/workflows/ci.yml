@@ -34,13 +34,13 @@ jobs:
       # Reuse Node 22's build and dependencies; these check CLI runtime compatibility only.
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: '24.22.3'
+          node-version: '24.24.0'
           package-manager-cache: false
       - run: node scripts/smoke-runtime.mjs
         timeout-minutes: 1
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: '26.13.1'
+          node-version: '26.15.1'
           package-manager-cache: false
       - run: node scripts/smoke-runtime.mjs
         timeout-minutes: 1

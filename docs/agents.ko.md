@@ -4,7 +4,7 @@
 
 archdraw 는 LLM 을 호출하지 않는다. **에이전트가 YAML 을 쓰고 archdraw 가 그린다.**
 
-Node.js 22.23.5 이상(22.x), 24.22.3 이상(24.x), 26.13.1 이상(26.x)이 필요하다.
+Node.js 22.24.0 이상(22.x), 24.24.0 이상(24.x), 26.15.1 이상(26.x)이 필요하다.
 
 그리기 전에 `archdraw guide`로 관점을 선택하고 `archdraw examples booking-sequence`로 원본을 확인한다. 그룹에는 `stage`, 연결에는 문자열 `step`과 `note`, 문서에는 `legend`를 쓴다.
 

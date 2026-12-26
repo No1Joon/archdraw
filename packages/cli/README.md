@@ -4,7 +4,7 @@
 
 A CLI that draws cloud architecture diagrams (SVG/PNG/GIF/HTML) from YAML. Bundles 793 AWS · 216 GCP · 3,453 brand/OSS icons plus a font, so `npx` works straight away.
 
-Requires Node.js 22.23.5+ (22.x), 24.22.3+ (24.x), or 26.13.1+ (26.x).
+Requires Node.js 22.24.0+ (22.x), 24.24.0+ (24.x), or 26.15.1+ (26.x).
 
 **Built for AI CLIs** — archdraw never calls an LLM. The agent writes the YAML; archdraw draws it.
 

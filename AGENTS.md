@@ -4,7 +4,7 @@
 > 재개 노트: `temp-memory.md`(gitignore) — 있으면 **세션 시작 때 읽고, 수행한 뒤 지운다.**
 
 프롬프트 또는 YAML 로 클라우드 아키텍처 다이어그램(SVG/PNG)을 그리는 TypeScript 모노레포.
-pnpm workspaces · tsdown(rolldown) · vitest · Biome · changesets. 개발 Node 22.23.5(`.node-version`).
+pnpm workspaces · tsdown(rolldown) · vitest · Biome · changesets. 개발 Node 22.24.0(`.node-version`).
 
 ## Commands
 
@@ -70,8 +70,8 @@ npm trusted publishing(OIDC)으로 나가므로 토큰이 없다 — 신뢰 발�
 
 ## Environment
 
-- 개발·CI·npm 발행은 `.node-version`의 Node 22.23.5, pnpm 10. `fnm install` · `fnm use`로 선택한다.
-- CLI·워크스페이스는 Node 22.23.5+(22.x) / 24.22.3+(24.x) / 26.13.1+(26.x). 워크스페이스는 `engine-strict=true`로 설치 시 검사한다.
+- 개발·CI·npm 발행은 `.node-version`의 Node 22.24.0, pnpm 10. `fnm install` · `fnm use`로 선택한다.
+- CLI·워크스페이스는 Node 22.24.0+(22.x) / 24.24.0+(24.x) / 26.15.1+(26.x). 워크스페이스는 `engine-strict=true`로 설치 시 검사한다.
 - CI는 Node 22에서 전체 검사하고 같은 빌드·의존성으로 24·26 CLI 실행만 검사한다. 24·26의 개발 도구 빌드·전체 테스트 검증은 아니다.
 - `pnpm icons:sync` 는 `unzip` 을 쓴다.
 
