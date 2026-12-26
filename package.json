@@ -30,7 +30,9 @@
   "pnpm": {
     "overrides": {
       "vitest>vite": "8.2.6",
-      "@changesets/cli>launch-editor": "2.14.2"
+      "@changesets/cli>launch-editor": "2.14.2",
+      "svgo>css-select": "7.0.0",
+      "svgo>css-what": "8.1.0"
     },
     "onlyBuiltDependencies": [
       "@biomejs/biome",
