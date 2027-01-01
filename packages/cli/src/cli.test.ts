@@ -1,18 +1,36 @@
-import { spawn, spawnSync } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { decompressFrames, parseGIF } from 'gifuct-js'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 const cli = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'cli.mjs')
 
 /** Argument wiring only — the pipeline itself is covered in `@archdraw/core`. */
-function run(args: string[], input?: string) {
-  const result = spawnSync('node', [cli, ...args], { input: input ?? '', encoding: 'utf8' })
-  return { code: result.status ?? 0, stdout: result.stdout, stderr: result.stderr }
+function run(args: string[], input = '') {
+  return new Promise<{ code: number; stdout: string; stderr: string }>((done, fail) => {
+    const child = execFile(
+      process.execPath,
+      [cli, ...args],
+      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+      (error, stdout, stderr) => {
+        // A signal or a failed launch has no exit status; only a real exit is a result.
+        if (error && typeof error.code !== 'number') fail(error)
+        else done({ code: Number(error?.code ?? 0), stdout, stderr })
+      },
+    )
+    // A command that rejects its arguments exits without reading stdin.
+    child.stdin?.on('error', (error: NodeJS.ErrnoException) => {
+      if (error.code !== 'EPIPE') fail(error)
+    })
+    child.stdin?.end(input)
+  })
 }
+
+// Every test launches the CLI, so they overlap; the limit only has to catch a hang.
+vi.setConfig({ testTimeout: 30_000 })
 
 // Fail loudly rather than skip: a silently skipped CLI suite reads as a passing one.
 if (!existsSync(cli)) throw new Error(`${cli} is missing — run \`pnpm build\` first.`)
@@ -180,9 +198,9 @@ edges:
     label: x
 `
 
-describe('a wrapped diagram with groups', () => {
-  it('lays out instead of throwing out of elk', () => {
-    const { code, stdout, stderr } = run(['-', '-p', 'aws'], wrappedGroups)
+describe.concurrent('a wrapped diagram with groups', () => {
+  it('lays out instead of throwing out of elk', async () => {
+    const { code, stdout, stderr } = await run(['-', '-p', 'aws'], wrappedGroups)
     // SINGLE_EDGE wrapping threw java.util.NoSuchElementException on exactly this shape.
     expect(stderr).not.toContain('NoSuchElement')
     expect(code).toBe(0)
@@ -190,9 +208,9 @@ describe('a wrapped diagram with groups', () => {
   })
 })
 
-describe('archdraw types', () => {
-  it('finds role pictograms by Korean keywords and English aliases', () => {
-    const { code, stdout } = run(['types', '대기', 'decision', '실패', '-p', 'basic'])
+describe.concurrent('archdraw types', () => {
+  it('finds role pictograms by Korean keywords and English aliases', async () => {
+    const { code, stdout } = await run(['types', '대기', 'decision', '실패', '-p', 'basic'])
     expect(code).toBe(0)
     expect(stdout).toContain('대기 -> basic-clock')
     expect(stdout).toContain('basic-hourglass')
@@ -200,30 +218,30 @@ describe('archdraw types', () => {
     expect(stdout).toContain('실패 -> basic-error')
   })
 
-  it('discovers the basic pack from the default cloud search', () => {
-    expect(run(['types', 'basic-clock']).stderr).toContain("Also in 'basic': basic-clock")
+  it('discovers the basic pack from the default cloud search', async () => {
+    expect((await run(['types', 'basic-clock'])).stderr).toContain("Also in 'basic': basic-clock")
   })
 
-  it('resolves an alias to its canonical slug', () => {
-    const { stdout } = run(['types', 'ecs'])
+  it('resolves an alias to its canonical slug', async () => {
+    const { stdout } = await run(['types', 'ecs'])
     expect(stdout).toContain('ecs -> amazon-elastic-container-service')
   })
 
-  it('honours -p on the subcommand, not the default command', () => {
-    const { stdout } = run(['types', 'sql', '-p', 'gcp'])
+  it('honours -p on the subcommand, not the default command', async () => {
+    const { stdout } = await run(['types', 'sql', '-p', 'gcp'])
     expect(stdout).toContain('cloud-sql')
     expect(stdout).not.toContain('amazon-')
   })
 
-  it('merges packs when -p lists several', () => {
-    const { stdout } = run(['types', 'redis', '-p', 'aws,brands'])
+  it('merges packs when -p lists several', async () => {
+    const { stdout } = await run(['types', 'redis', '-p', 'aws,brands'])
     // The self-hosted mark and the managed service are different things.
     expect(stdout).toContain('redis -> redis')
     expect(stdout).toContain('amazon-elasticache')
   })
 
-  it('drops matches where the query is buried mid-word', () => {
-    const { stdout } = run(['types', 'alb', '-p', 'aws,brands'])
+  it('drops matches where the query is buried mid-word', async () => {
+    const { stdout } = await run(['types', 'alb', '-p', 'aws,brands'])
     expect(stdout).toContain('alb -> elastic-load-balancing')
     // 'alb' sits inside all of these, and an agent reads the whole list.
     for (const noise of ['virtualbox', 'actualbudget', 'socialblade', 'thurgauerkantonalbank']) {
@@ -231,59 +249,59 @@ describe('archdraw types', () => {
     }
   })
 
-  it('keeps a match that starts a word, buried or not', () => {
-    const { stdout } = run(['types', 'postgres', '-p', 'aws,brands'])
+  it('keeps a match that starts a word, buried or not', async () => {
+    const { stdout } = await run(['types', 'postgres', '-p', 'aws,brands'])
     // 'postgres' only ever appears inside 'postgresql' here — dropping it loses the answer.
     expect(stdout).toContain('amazon-aurora-postgresql-instance')
   })
 
-  it('leads with the closest match', () => {
-    const { stdout } = run(['types', 'rds', '-p', 'aws'])
+  it('leads with the closest match', async () => {
+    const { stdout } = await run(['types', 'rds', '-p', 'aws'])
     expect(stdout.split('\n')[0]).toBe('rds -> amazon-rds')
   })
 
-  it('surfaces the ECS icons whose slug spells the service out', () => {
-    const { stdout } = run(['types', 'ecs', '-p', 'aws'])
+  it('surfaces the ECS icons whose slug spells the service out', async () => {
+    const { stdout } = await run(['types', 'ecs', '-p', 'aws'])
     // None of these carry 'ecs' in the slug, so only an alias puts them in front of an agent.
     expect(stdout).toContain('ecs-task -> amazon-elastic-container-service-task')
     expect(stdout).toContain('ecs-service -> amazon-elastic-container-service-service')
   })
 
-  it('shows the self-hosted mark beside the managed service', () => {
-    const { stdout } = run(['types', 'airflow', '-p', 'aws,brands'])
+  it('shows the self-hosted mark beside the managed service', async () => {
+    const { stdout } = await run(['types', 'airflow', '-p', 'aws,brands'])
     // brands runs its words together, so a rule that only reads word starts loses this one.
     expect(stdout).toContain('apacheairflow')
     expect(stdout).toContain('amazon-managed-workflows-for-apache-airflow')
   })
 
-  it('fails with a hint when nothing matches', () => {
-    const { code, stderr } = run(['types', 'zzzz'])
+  it('fails with a hint when nothing matches', async () => {
+    const { code, stderr } = await run(['types', 'zzzz'])
     expect(code).toBe(1)
     expect(stderr).toMatch(/No type matches/)
   })
 
-  it('names the pack that answers when the loaded one does not', () => {
-    const { stderr } = run(['types', 'clickhouse'])
+  it('names the pack that answers when the loaded one does not', async () => {
+    const { stderr } = await run(['types', 'clickhouse'])
     // 'another pack: aws, gcp, brands' leaves the caller to try all three.
     expect(stderr).toContain("Also in 'brands': clickhouse")
     expect(stderr).toContain('-p aws,brands')
   })
 
-  it('names the self-hosted mark another pack holds even when this one answers', () => {
-    const { stdout, stderr } = run(['types', 'flink'])
+  it('names the self-hosted mark another pack holds even when this one answers', async () => {
+    const { stdout, stderr } = await run(['types', 'flink'])
     // An answer from aws alone reads as if the managed service were the only Flink there is.
     expect(stdout).toContain('amazon-managed-service-for-apache-flink')
     expect(stderr).toContain("Also in 'brands': apacheflink")
   })
 
-  it('counts an alias and its slug as one answer in that note', () => {
-    const { stderr } = run(['types', 'airflow'])
+  it('counts an alias and its slug as one answer in that note', async () => {
+    const { stderr } = await run(['types', 'airflow'])
     expect(stderr).toContain("Also in 'brands': apacheairflow.")
   })
 
-  it('answers several queries in one run, each under its own heading', () => {
+  it('answers several queries in one run, each under its own heading', async () => {
     // A diagram needs a dozen types looked up; one call per service costs seconds each.
-    const { code, stdout } = run(['types', 'lambda', 'flink', '-p', 'aws,brands'])
+    const { code, stdout } = await run(['types', 'lambda', 'flink', '-p', 'aws,brands'])
     expect(code).toBe(0)
     expect(stdout).toContain('# lambda')
     expect(stdout).toContain('lambda -> aws-lambda')
@@ -291,43 +309,49 @@ describe('archdraw types', () => {
     expect(stdout).toContain('apacheflink')
   })
 
-  it('leaves a single query’s output exactly as it was', () => {
-    expect(run(['types', 'lambda']).stdout.startsWith('lambda -> aws-lambda')).toBe(true)
+  it('leaves a single query’s output exactly as it was', async () => {
+    expect((await run(['types', 'lambda'])).stdout.startsWith('lambda -> aws-lambda')).toBe(true)
   })
 
-  it('shortlists each query of a batch so one cannot fill the answer', () => {
-    const alone = run(['types', 's3']).stdout.trim().split('\n').length
-    const batched = run(['types', 's3', 'lambda']).stdout.trim().split('\n')
+  it('shortlists each query of a batch so one cannot fill the answer', async () => {
+    const alone = (await run(['types', 's3'])).stdout.trim().split('\n').length
+    const batched = (await run(['types', 's3', 'lambda'])).stdout.trim().split('\n')
     expect(alone).toBeGreaterThan(20)
     expect(batched.filter((line) => line.startsWith('amazon-simple-storage')).length).toBeLessThan(
       alone,
     )
   })
 
-  it('still answers the queries that landed when one of them misses', () => {
-    const { code, stdout, stderr } = run(['types', 'lambda', 'kinesiss'])
+  it('still answers the queries that landed when one of them misses', async () => {
+    const { code, stdout, stderr } = await run(['types', 'lambda', 'kinesiss'])
     expect(stdout).toContain('lambda -> aws-lambda')
     expect(stderr).toContain("No type matches 'kinesiss'")
     // A miss is a type the diagram cannot use, so the run fails even beside a good answer.
     expect(code).toBe(1)
   })
 
-  it('does not volunteer a pack whose only match is a word ending', () => {
-    const { stderr } = run(['types', 'rds'])
+  it('does not volunteer a pack whose only match is a word ending', async () => {
+    const { stderr } = await run(['types', 'rds'])
     // 'rds' does end 'awwwards', and nobody asking about RDS wants to hear it.
     expect(stderr).not.toContain('awwwards')
     expect(stderr).not.toContain('Also in')
   })
 
-  it('keeps the note off stdout, which a caller may be parsing', () => {
-    const { stdout } = run(['types', 'flink'])
+  it('keeps the note off stdout, which a caller may be parsing', async () => {
+    const { stdout } = await run(['types', 'flink'])
     expect(stdout).not.toContain('Also in')
   })
 })
 
-describe('the detour note', () => {
-  it('names the edge that pays for a group boundary', () => {
-    const { code, stderr } = run(['examples/growth.yaml', '-p', 'aws,brands', '-o', '/dev/null'])
+describe.concurrent('the detour note', () => {
+  it('names the edge that pays for a group boundary', async () => {
+    const { code, stderr } = await run([
+      'examples/growth.yaml',
+      '-p',
+      'aws,brands',
+      '-o',
+      '/dev/null',
+    ])
     expect(code).toBe(0)
     expect(stderr).toContain('queue -> worker')
     // It runs against the layout direction, so telling the author to regroup would mislead.
@@ -335,20 +359,20 @@ describe('the detour note', () => {
     expect(stderr).not.toContain('putting the pair in one group')
   })
 
-  it('stays quiet on a diagram that lays out straight', () => {
-    const { stderr } = run(['examples/startup.yaml', '-p', 'aws,brands', '-o', '/dev/null'])
+  it('stays quiet on a diagram that lays out straight', async () => {
+    const { stderr } = await run(['examples/startup.yaml', '-p', 'aws,brands', '-o', '/dev/null'])
     // A false note costs more than a missing one: an agent would regroup a fine diagram.
     expect(stderr).not.toMatch(/routes? far around/)
   })
 
-  it('never reaches stdout, which may be the SVG', () => {
-    const { stdout } = run(['examples/growth.yaml', '-p', 'aws,brands'])
+  it('never reaches stdout, which may be the SVG', async () => {
+    const { stdout } = await run(['examples/growth.yaml', '-p', 'aws,brands'])
     expect(stdout).toContain('<svg')
     expect(stdout).not.toMatch(/direct line/)
   })
 
-  it('blames the wrap, not a boundary, on a diagram that has no groups', () => {
-    const { stderr } = run(['-', '-p', 'aws,brands', '-o', '/dev/null'], wrappedChain)
+  it('blames the wrap, not a boundary, on a diagram that has no groups', async () => {
+    const { stderr } = await run(['-', '-p', 'aws,brands', '-o', '/dev/null'], wrappedChain)
     expect(stderr).toMatch(/routes? far around/)
     // There is nothing to regroup here, so the group advice would send an agent nowhere.
     expect(stderr).toContain('spans two rows of the wrap')
@@ -357,41 +381,41 @@ describe('the detour note', () => {
   })
 })
 
-describe('the note on a diagram that only renders here', () => {
+describe.concurrent('the note on a diagram that only renders here', () => {
   const short = 'provider: aws\nnodes:\n  - { id: a, type: apacheflink, label: x }\n'
 
-  it('names the types the file’s own provider does not cover', () => {
-    const { code, stderr } = run(['-', '-p', 'aws,brands', '--check'], short)
+  it('names the types the file’s own provider does not cover', async () => {
+    const { code, stderr } = await run(['-', '-p', 'aws,brands', '--check'], short)
     expect(code).toBe(0)
     expect(stderr).toContain('apacheflink')
     expect(stderr).toContain('provider: aws,brands')
   })
 
-  it('stays quiet when the file renders on its own', () => {
-    const { stderr } = run(['-', '-p', 'aws,brands', '--check'], diagram)
+  it('stays quiet when the file renders on its own', async () => {
+    const { stderr } = await run(['-', '-p', 'aws,brands', '--check'], diagram)
     // `-p` is also just an override; only a file that cannot stand alone is worth a word.
     expect(stderr).not.toContain('nowhere else')
   })
 })
 
-describe('the note on a literal line break', () => {
-  it('names the labels that draw \\n as text', () => {
+describe.concurrent('the note on a literal line break', () => {
+  it('names the labels that draw \\n as text', async () => {
     const escaped = 'nodes:\n  - { id: a, type: ecs, label: "one\\\\ntwo" }\n'
-    const { code, stderr } = run(['-', '--check'], escaped)
+    const { code, stderr } = await run(['-', '--check'], escaped)
     expect(code).toBe(0)
     expect(stderr).toContain('literal \\n')
     expect(stderr).toContain('a')
   })
 
-  it('stays quiet on a label that really does break', () => {
+  it('stays quiet on a label that really does break', async () => {
     const real = 'nodes:\n  - { id: a, type: ecs, label: "one\\ntwo" }\n'
-    expect(run(['-', '--check'], real).stderr).not.toContain('literal')
+    expect((await run(['-', '--check'], real)).stderr).not.toContain('literal')
   })
 })
 
-describe('archdraw schema', () => {
-  it('prints the input contract as JSON Schema', () => {
-    const { code, stdout } = run(['schema'])
+describe.concurrent('archdraw schema', () => {
+  it('prints the input contract as JSON Schema', async () => {
+    const { code, stdout } = await run(['schema'])
     const schema = JSON.parse(stdout)
 
     expect(code).toBe(0)
@@ -400,47 +424,49 @@ describe('archdraw schema', () => {
     )
   })
 
-  it('--flat drops the nested children shape', () => {
-    expect(JSON.stringify(JSON.parse(run(['schema', '--flat']).stdout))).not.toContain('children')
+  it('--flat drops the nested children shape', async () => {
+    expect(JSON.stringify(JSON.parse((await run(['schema', '--flat'])).stdout))).not.toContain(
+      'children',
+    )
   })
 })
 
-describe('archdraw render', () => {
-  it('reads stdin when the input is -', () => {
-    const { code, stdout } = run(['-'], diagram)
+describe.concurrent('archdraw render', () => {
+  it('reads stdin when the input is -', async () => {
+    const { code, stdout } = await run(['-'], diagram)
     expect(code).toBe(0)
     expect(stdout).toMatch(/^<svg /)
   })
 
-  it('--check validates and writes nothing', () => {
-    const { code, stdout, stderr } = run(['-', '--check'], diagram)
+  it('--check validates and writes nothing', async () => {
+    const { code, stdout, stderr } = await run(['-', '--check'], diagram)
     expect(code).toBe(0)
     expect(stdout).toBe('')
     expect(stderr.trim()).toBe('ok')
   })
 
-  it('--check exits non-zero on an unknown type', () => {
-    const { code, stderr } = run(['-', '--check'], 'nodes:\n  - { id: a, type: lambdaa }\n')
+  it('--check exits non-zero on an unknown type', async () => {
+    const { code, stderr } = await run(['-', '--check'], 'nodes:\n  - { id: a, type: lambdaa }\n')
     expect(code).toBe(1)
     expect(stderr).toMatch(/Did you mean: lambda/)
   })
 })
 
-describe('an .html out path', () => {
-  it('writes a page that animates, where the same diagram as svg does not', () => {
+describe.concurrent('an .html out path', () => {
+  it('writes a page that animates, where the same diagram as svg does not', async () => {
     const out = join(tmpdir(), 'archdraw-flow.html')
     rmSync(out, { force: true })
-    const { code, stderr } = run(['-', '-o', out], diagram)
+    const { code, stderr } = await run(['-', '-o', out], diagram)
     expect(code, stderr).toBe(0)
     const html = readFileSync(out, 'utf8')
     expect(html.startsWith('<!doctype html>')).toBe(true)
     expect(html).toContain('@keyframes archdraw-flow')
-    expect(run(['-'], diagram).stdout).not.toContain('archdraw-flow')
+    expect((await run(['-'], diagram)).stdout).not.toContain('archdraw-flow')
   })
 })
 
-describe('archdraw tabs', () => {
-  it('embeds independent YAML and JSON diagrams in order with escaped labels', () => {
+describe.concurrent('archdraw tabs', () => {
+  it('embeds independent YAML and JSON diagrams in order with escaped labels', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'archdraw-tabs-'))
     try {
       const overview = join(dir, 'overview.yaml')
@@ -450,7 +476,7 @@ describe('archdraw tabs', () => {
       writeFileSync(overview, `title: 'Overview "</script>"'\nnodes: [{ id: api }]`)
       writeFileSync(processing, JSON.stringify({ nodes: [{ id: 'worker' }] }))
       writeFileSync(admin, 'title: 관리자 화면\nnodes: [{ id: dashboard }]')
-      const result = run([
+      const result = await run([
         'tabs',
         overview,
         processing,
@@ -486,7 +512,7 @@ describe('archdraw tabs', () => {
     }
   })
 
-  it('identifies a broken input without leaving a partial HTML file', () => {
+  it('identifies a broken input without leaving a partial HTML file', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'archdraw-tabs-'))
     try {
       const overview = join(dir, 'overview.yaml')
@@ -494,7 +520,7 @@ describe('archdraw tabs', () => {
       const out = join(dir, 'architecture.html')
       writeFileSync(overview, 'nodes: [{ id: api }]')
       writeFileSync(broken, 'nodes: [{ id: api, type: unknown-icon }]')
-      const result = run(['tabs', overview, broken, '-o', out])
+      const result = await run(['tabs', overview, broken, '-o', out])
       expect(result.code).toBe(1)
       expect(result.stderr).toContain('broken.yaml')
       expect(result.stderr).toContain('unknown-icon')
@@ -505,8 +531,8 @@ describe('archdraw tabs', () => {
   })
 })
 
-describe('animated GIF output', () => {
-  it('does not animate an inactive edge with an automatically generated id', () => {
+describe.concurrent('animated GIF output', () => {
+  it('does not animate an inactive edge with an automatically generated id', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'archdraw-gif-inactive-'))
     try {
       const out = join(dir, 'inactive.gif')
@@ -514,7 +540,7 @@ describe('animated GIF output', () => {
 nodes: [{id: a}, {id: b}]
 edges: [{from: a, to: b, when: [failure]}]
 `
-      const result = run(['-', '-o', out, '--scenario', 'normal', '-s', '1'], source)
+      const result = await run(['-', '-o', out, '--scenario', 'normal', '-s', '1'], source)
       expect(result.code, result.stderr).toBe(0)
       const frames = decompressFrames(parseGIF(Uint8Array.from(readFileSync(out)).buffer), true)
       expect(frames[0]?.patch.every((value, index) => value === frames[12]?.patch[index])).toBe(
@@ -525,11 +551,11 @@ edges: [{from: a, to: b, when: [failure]}]
     }
   })
 
-  it('writes a decodable looping animation with moving pixels and the PNG scale', () => {
+  it('writes a decodable looping animation with moving pixels and the PNG scale', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'archdraw-gif-'))
     try {
       const out = join(dir, 'animation.GIF')
-      const result = run(['-', '-o', out, '-s', '1'], diagram)
+      const result = await run(['-', '-o', out, '-s', '1'], diagram)
       expect(result.code, result.stderr).toBe(0)
       const bytes = readFileSync(out)
       expect(bytes.subarray(0, 6).toString()).toBe('GIF89a')
@@ -543,7 +569,7 @@ edges: [{from: a, to: b, when: [failure]}]
         application && 'application' in application && Array.from(application.application.blocks),
       ).toEqual([1, 0, 0])
       const png = join(dir, 'reference.png')
-      expect(run(['-', '-o', png, '-s', '1'], diagram).code).toBe(0)
+      expect((await run(['-', '-o', png, '-s', '1'], diagram)).code).toBe(0)
       const raster = readFileSync(png)
       expect([gif.lsd.width, gif.lsd.height]).toEqual([
         raster.readUInt32BE(16),
@@ -554,7 +580,7 @@ edges: [{from: a, to: b, when: [failure]}]
     }
   })
 
-  it('retains scenario focus, collapsed groups, theme and layout diagnostics', () => {
+  it('retains scenario focus, collapsed groups, theme and layout diagnostics', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'archdraw-gif-view-'))
     const source = `scenarios: [{id: normal}, {id: failure}]
 nodes:
@@ -579,20 +605,20 @@ edges: [{from: a, to: b}]
         '-s',
         '0.5',
       ]
-      const result = run([...args, '-o', out, '--diagnostics', diagnostics], source)
+      const result = await run([...args, '-o', out, '--diagnostics', diagnostics], source)
       expect(result.code, result.stderr).toBe(0)
       expect(JSON.parse(readFileSync(diagnostics, 'utf8')).version).toBe(1)
       const gif = parseGIF(Uint8Array.from(readFileSync(out)).buffer)
       const frame = decompressFrames(gif, true)[0]
       expect(frame?.patch.slice(0, 4)).toEqual(Uint8ClampedArray.of(13, 17, 23, 255))
       const png = join(dir, 'view.png')
-      expect(run([...args, '-o', png], source).code).toBe(0)
+      expect((await run([...args, '-o', png], source)).code).toBe(0)
       const raster = readFileSync(png)
       expect([gif.lsd.width, gif.lsd.height]).toEqual([
         raster.readUInt32BE(16),
         raster.readUInt32BE(20),
       ])
-      expect(run(['-', '-o', out, '--scenario', 'unknown'], source).stderr).toContain(
+      expect((await run(['-', '-o', out, '--scenario', 'unknown'], source)).stderr).toContain(
         'Unknown scenario',
       )
     } finally {
@@ -601,57 +627,60 @@ edges: [{from: a, to: b}]
   })
 })
 
-describe('provider resolution', () => {
+describe.concurrent('provider resolution', () => {
   const gcp = 'provider: gcp\nnodes:\n  - { id: a, type: gke }\n'
 
-  it("loads the packs the diagram's own provider names", () => {
-    const { code, stderr } = run(['-', '--check'], gcp)
+  it("loads the packs the diagram's own provider names", async () => {
+    const { code, stderr } = await run(['-', '--check'], gcp)
     expect(code).toBe(0)
     expect(stderr.trim()).toBe('ok')
   })
 
-  it('lets -p override what the diagram asked for', () => {
-    const { code, stderr } = run(['-', '-p', 'aws', '--check'], gcp)
+  it('lets -p override what the diagram asked for', async () => {
+    const { code, stderr } = await run(['-', '-p', 'aws', '--check'], gcp)
     expect(code).toBe(1)
     expect(stderr).toMatch(/Unknown type 'gke'/)
   })
 })
 
-describe('--scale', () => {
-  it.each(['0', '-1', 'abc', '100'])('rejects %s before resvg sees it', (scale) => {
-    const { code, stderr } = run(['-', '-s', scale, '-o', join(tmpdir(), 'ad-scale.png')], diagram)
+describe.concurrent('--scale', () => {
+  it.each(['0', '-1', 'abc', '100'])('rejects %s before resvg sees it', async (scale) => {
+    const { code, stderr } = await run(
+      ['-', '-s', scale, '-o', join(tmpdir(), 'ad-scale.png')],
+      diagram,
+    )
     expect(code).toBe(1)
     expect(stderr).toMatch(/Scale must be a number/)
   })
 })
 
-describe('--theme', () => {
-  it('draws on a dark ground when asked', () => {
-    const { code, stdout } = run(['-', '--theme', 'dark'], diagram)
+describe.concurrent('--theme', () => {
+  it('draws on a dark ground when asked', async () => {
+    const { code, stdout } = await run(['-', '--theme', 'dark'], diagram)
     expect(code).toBe(0)
     expect(stdout).toContain('#0d1117')
   })
 
-  it('defaults to the light palette', () => {
-    const { stdout } = run(['-'], diagram)
+  it('defaults to the light palette', async () => {
+    const { stdout } = await run(['-'], diagram)
     expect(stdout).toContain('#ffffff')
     expect(stdout).not.toContain('#0d1117')
   })
 
-  it('names the themes it knows when given one it does not', () => {
-    const { code, stderr } = run(['-', '--theme', 'bogus'], diagram)
+  it('names the themes it knows when given one it does not', async () => {
+    const { code, stderr } = await run(['-', '--theme', 'bogus'], diagram)
     expect(code).toBe(1)
     expect(stderr).toMatch(/Known: light, dark/)
   })
 })
 
-describe('PNG text', () => {
+describe.concurrent('PNG text', () => {
   // A missing font family makes resvg draw nothing at all. Comparing two labels of equal
   // length in the same script holds the layout fixed, so only the glyphs can differ —
   // a blank render makes the two identical.
-  const png = (label: string) => {
+  const png = async (label: string) => {
     const out = join(tmpdir(), `archdraw-font-${encodeURIComponent(label)}.png`)
-    const { code, stderr } = run(
+    const { code, stderr } = await run(
       ['-', '-o', out],
       `nodes:\n  - { id: a, type: ecs, label: "${label}" }\n`,
     )
@@ -661,16 +690,16 @@ describe('PNG text', () => {
     return bytes
   }
 
-  it('draws Hangul labels rather than leaving them blank', () => {
-    expect(png('가가가').equals(png('나나나'))).toBe(false)
+  it('draws Hangul labels rather than leaving them blank', async () => {
+    expect((await png('가가가')).equals(await png('나나나'))).toBe(false)
   })
 
-  it('draws latin labels rather than leaving them blank', () => {
-    expect(png('IIII').equals(png('WWWW'))).toBe(false)
+  it('draws latin labels rather than leaving them blank', async () => {
+    expect((await png('IIII')).equals(await png('WWWW'))).toBe(false)
   })
 })
 
-describe('icon packs together', () => {
+describe.concurrent('icon packs together', () => {
   // Packs merge in `-p` order, so an alias that names another pack's slug silently changes
   // meaning with the order — exactly the wrong-icon substitution the packs exist to prevent.
   it('never lets one pack’s alias shadow another pack’s slug', async () => {
@@ -691,15 +720,15 @@ describe('icon packs together', () => {
     expect(shadows).toEqual([])
   })
 
-  it('keeps self-hosted software distinct from the managed service', () => {
-    const { stdout } = run(['types', 'redis', '-p', 'gcp,brands'])
+  it('keeps self-hosted software distinct from the managed service', async () => {
+    const { stdout } = await run(['types', 'redis', '-p', 'gcp,brands'])
     expect(stdout).toContain('redis')
     expect(stdout).not.toContain('memorystore')
   })
 })
 
-describe('basic pictogram exports', () => {
-  it('renders distinct icons in both themes and carries them into HTML and GIF', () => {
+describe.concurrent('basic pictogram exports', () => {
+  it('renders distinct icons in both themes and carries them into HTML and GIF', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'archdraw-basic-'))
     const source = (type: string) =>
       `provider: basic\nshape: card\nanimation: none\nnodes: [{id: wait, type: ${type}, label: 대기}]\n`
@@ -707,18 +736,22 @@ describe('basic pictogram exports', () => {
       for (const theme of ['light', 'dark']) {
         const a = join(dir, `${theme}-clock.png`),
           b = join(dir, `${theme}-error.png`)
-        expect(run(['-', '--theme', theme, '-o', a, '-s', '1'], source('basic-clock')).code).toBe(0)
-        expect(run(['-', '--theme', theme, '-o', b, '-s', '1'], source('basic-error')).code).toBe(0)
+        expect(
+          (await run(['-', '--theme', theme, '-o', a, '-s', '1'], source('basic-clock'))).code,
+        ).toBe(0)
+        expect(
+          (await run(['-', '--theme', theme, '-o', b, '-s', '1'], source('basic-error'))).code,
+        ).toBe(0)
         expect(readFileSync(a).equals(readFileSync(b))).toBe(false)
-        const svg = run(['-', '--theme', theme], source('basic-clock'))
+        const svg = await run(['-', '--theme', theme], source('basic-clock'))
         expect(svg.stdout).toContain('stroke="currentColor"')
         expect(svg.stdout).toContain(`color:${theme === 'light' ? '#12181f' : '#e6edf3'}`)
       }
       const html = join(dir, 'view.html'),
         gif = join(dir, 'view.gif')
-      expect(run(['-', '-o', html], source('basic-clock')).code).toBe(0)
+      expect((await run(['-', '-o', html], source('basic-clock'))).code).toBe(0)
       expect(readFileSync(html, 'utf8')).toContain('"monochrome":true')
-      expect(run(['-', '-o', gif, '-s', '1'], source('basic-clock')).code).toBe(0)
+      expect((await run(['-', '-o', gif, '-s', '1'], source('basic-clock'))).code).toBe(0)
       const frames = decompressFrames(parseGIF(Uint8Array.from(readFileSync(gif)).buffer), true)
       expect(frames).toHaveLength(24)
       expect(frames[0]?.patch).toEqual(frames[12]?.patch)
@@ -728,7 +761,7 @@ describe('basic pictogram exports', () => {
   })
 })
 
-describe('serve', () => {
+describe.concurrent('serve', () => {
   it('redraws on save, and keeps the last drawing through a broken one', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'archdraw-serve-'))
     const file = join(dir, 'd.yaml')
@@ -779,18 +812,18 @@ describe('serve', () => {
     }
   }, 20000)
 
-  it('refuses stdin, which it could not watch', () => {
-    const { code, stderr } = run(['serve', '-'])
+  it('refuses stdin, which it could not watch', async () => {
+    const { code, stderr } = await run(['serve', '-'])
     expect(code).toBe(1)
     expect(stderr).toContain('not stdin')
   })
 
-  it('exits on a broken file when it is not watching for the fix', () => {
+  it('exits on a broken file when it is not watching for the fix', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'archdraw-serve-'))
     const file = join(dir, 'd.yaml')
     writeFileSync(file, 'nodes: [{ id: a, type: lambdaa }]\n')
     try {
-      const { code, stderr } = run(['serve', file, '--port', '0'])
+      const { code, stderr } = await run(['serve', file, '--port', '0'])
       expect(code).toBe(1)
       expect(stderr).toContain('lambdaa')
     } finally {
@@ -799,72 +832,72 @@ describe('serve', () => {
   })
 })
 
-describe('scenario selection', () => {
+describe.concurrent('scenario selection', () => {
   const scenes =
     'scenarios: [{ id: normal }, { id: failure }]\nnodes: [{ id: app }, { id: backup, when: [failure] }]'
-  it('writes a focused static export and rejects an unknown selection', () => {
-    const selected = run(['-', '--scenario', 'normal', '--focus'], scenes)
+  it('writes a focused static export and rejects an unknown selection', async () => {
+    const selected = await run(['-', '--scenario', 'normal', '--focus'], scenes)
     expect(selected.code).toBe(0)
     expect(selected.stdout).toContain('data-node-id="app"')
     expect(selected.stdout).not.toContain('data-node-id="backup"')
-    const invalid = run(['-', '--scenario', 'typo'], scenes)
+    const invalid = await run(['-', '--scenario', 'typo'], scenes)
     expect(invalid.code).toBe(1)
     expect(invalid.stderr).toContain('Unknown scenario')
   })
 })
 
-describe('group overviews', () => {
+describe.concurrent('group overviews', () => {
   const grouped =
     'groups: [{ id: project, collapsed: true, children: [{ id: api }] }]\nnodes: [{ id: monitor }]\nedges: [{ from: monitor, to: api }]'
-  it('honors input collapse and command-line expansion overrides', () => {
-    const overview = run(['-'], grouped)
+  it('honors input collapse and command-line expansion overrides', async () => {
+    const overview = await run(['-'], grouped)
     expect(overview.code).toBe(0)
     expect(overview.stdout).not.toContain('data-node-id="api"')
-    const expanded = run(['-', '--expand-all'], grouped)
+    const expanded = await run(['-', '--expand-all'], grouped)
     expect(expanded.code).toBe(0)
     expect(expanded.stdout).toContain('data-node-id="api"')
-    const invalid = run(['-', '--collapse', 'missing'], grouped)
+    const invalid = await run(['-', '--collapse', 'missing'], grouped)
     expect(invalid.code).toBe(1)
     expect(invalid.stderr).toContain('not a group')
   })
 })
 
-describe('quality report output', () => {
-  it('writes JSON alone on stdout and keeps SVG stdout clean when writing a report file', () => {
-    const json = run(['-', '--diagnostics', '-'], diagram)
+describe.concurrent('quality report output', () => {
+  it('writes JSON alone on stdout and keeps SVG stdout clean when writing a report file', async () => {
+    const json = await run(['-', '--diagnostics', '-'], diagram)
     expect(json.code).toBe(0)
     expect(JSON.parse(json.stdout)).toMatchObject({ version: 1, coordinateSpace: 'layout' })
     const dir = mkdtempSync(join(tmpdir(), 'archdraw-quality-'))
     try {
       const report = join(dir, 'quality.json')
-      const rendered = run(['-', '--diagnostics', report], diagram)
+      const rendered = await run(['-', '--diagnostics', report], diagram)
       expect(rendered.code).toBe(0)
       expect(rendered.stdout.startsWith('<svg')).toBe(true)
       expect(JSON.parse(readFileSync(report, 'utf8')).version).toBe(1)
-      const conflict = run(['-', '--diagnostics', report, '-o', report], diagram)
+      const conflict = await run(['-', '--diagnostics', report, '-o', report], diagram)
       expect(conflict.code).toBe(1)
       expect(conflict.stderr).toContain('must differ')
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
   })
-  it('rejects layout diagnostics combined with validation-only and validates view options under --check', () => {
-    expect(run(['-', '--check', '--diagnostics', '-'], diagram).code).toBe(1)
-    expect(run(['-', '--check', '--focus'], diagram).stderr).toContain('Focus requires')
-    expect(run(['-', '--check', '--scenario', 'typo'], diagram).stderr).toContain(
+  it('rejects layout diagnostics combined with validation-only and validates view options under --check', async () => {
+    expect((await run(['-', '--check', '--diagnostics', '-'], diagram)).code).toBe(1)
+    expect((await run(['-', '--check', '--focus'], diagram)).stderr).toContain('Focus requires')
+    expect((await run(['-', '--check', '--scenario', 'typo'], diagram)).stderr).toContain(
       'Unknown scenario',
     )
   })
 })
 
-it('ships usable design examples and rejects arbitrary filenames', () => {
-  expect(run(['guide', 'sequence']).stdout).toContain('booking-sequence')
-  const sample = run(['examples', 'booking-sequence'])
+it.concurrent('ships usable design examples and rejects arbitrary filenames', async () => {
+  expect((await run(['guide', 'sequence'])).stdout).toContain('booking-sequence')
+  const sample = await run(['examples', 'booking-sequence'])
   expect(sample.stdout).toContain('diagram: sequence')
-  expect(run(['-', '--check'], sample.stdout).code).toBe(0)
-  expect(run(['examples', '../package']).code).toBe(1)
+  expect((await run(['-', '--check'], sample.stdout)).code).toBe(0)
+  expect((await run(['examples', '../package'])).code).toBe(1)
 })
-it('imports HTTP operations and local model references without fetching remote files', () => {
+it.concurrent('imports HTTP operations and local model references without fetching remote files', async () => {
   const api = `openapi: 3.0.3
 info: {title: Booking}
 paths: {/orders: {get: {responses: {'200': {description: OK}}}}}
@@ -873,18 +906,20 @@ components:
     User: {properties: {id: {type: string}}}
     Order: {properties: {user: {$ref: '#/components/schemas/User'}}}
 `
-  expect(run(['import', '-'], api).stdout).toContain('/orders')
-  const models = run(['import', '-', '--models'], api)
+  expect((await run(['import', '-'], api)).stdout).toContain('/orders')
+  const models = await run(['import', '-', '--models'], api)
   expect(JSON.parse(models.stdout).edges).toEqual([{ from: 'model1', to: 'model0', label: 'user' }])
   expect(
-    run(
-      ['import', '-', '--models'],
-      api.replace('#/components/schemas/User', 'https://example.org/model'),
+    (
+      await run(
+        ['import', '-', '--models'],
+        api.replace('#/components/schemas/User', 'https://example.org/model'),
+      )
     ).code,
   ).toBe(1)
 })
 
-it.each([
+it.concurrent.each([
   ['-', '--check', '--json'],
   ['import', '-'],
 ])('reads delayed, split UTF-8 through %s', async (...args) => {
@@ -908,35 +943,38 @@ it.each([
   )
 })
 
-it('creates a system starter, lints it and renders three offline views without overwriting', () => {
+it.concurrent('creates a system starter, lints it and renders three offline views without overwriting', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'archdraw-system-'))
   try {
     const yaml = join(dir, 'system.yaml')
     const html = join(dir, 'all.html')
-    expect(run(['init', 'system', '-o', yaml]).code).toBe(0)
-    expect(run(['init', 'grid', '-o', yaml]).code).toBe(1)
-    expect(JSON.parse(run(['lint', yaml, '--json']).stdout)).toMatchObject({
+    expect((await run(['init', 'system', '-o', yaml])).code).toBe(0)
+    expect((await run(['init', 'grid', '-o', yaml])).code).toBe(1)
+    expect(JSON.parse((await run(['lint', yaml, '--json'])).stdout)).toMatchObject({
       valid: true,
       warnings: 0,
     })
-    const result = run(['views', yaml, '-o', html])
+    const result = await run(['views', yaml, '-o', html])
     expect(result.code, result.stderr).toBe(0)
     expect(readFileSync(html, 'utf8').match(/role="tab"/g)).toHaveLength(3)
-    expect(run(['views', yaml, '-o', html]).code).toBe(1)
+    expect((await run(['views', yaml, '-o', html])).code).toBe(1)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 }, 15000)
-it('reports design warnings separately from invalid input', () => {
-  const result = run(['lint', '-', '--strict', '--json'], 'nodes: [{id: a},{id: b}]')
+it.concurrent('reports design warnings separately from invalid input', async () => {
+  const result = await run(['lint', '-', '--strict', '--json'], 'nodes: [{id: a},{id: b}]')
   expect(result.code).toBe(1)
   expect(JSON.parse(result.stdout)).toMatchObject({ valid: true, warnings: 3 })
-  expect(JSON.parse(run(['lint', '-', '--json'], 'nodes: 42').stdout).valid).toBe(false)
+  expect(JSON.parse((await run(['lint', '-', '--json'], 'nodes: 42')).stdout).valid).toBe(false)
 })
-it.each(['sql', 'prisma'])('imports a %s file and validates the resulting diagram', (format) => {
-  const file = join(dirname(cli), '../../../docs/booking.' + format)
-  const result = run(['import', file])
-  expect(result.code, result.stderr).toBe(0)
-  expect(JSON.parse(result.stdout).edges).toHaveLength(1)
-  expect(run(['-', '--check'], result.stdout).code).toBe(0)
-})
+it.concurrent.each(['sql', 'prisma'])(
+  'imports a %s file and validates the resulting diagram',
+  async (format) => {
+    const file = join(dirname(cli), '../../../docs/booking.' + format)
+    const result = await run(['import', file])
+    expect(result.code, result.stderr).toBe(0)
+    expect(JSON.parse(result.stdout).edges).toHaveLength(1)
+    expect((await run(['-', '--check'], result.stdout)).code).toBe(0)
+  },
+)
