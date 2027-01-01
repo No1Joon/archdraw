@@ -1,26 +1,39 @@
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { appendFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
+import { promisify } from 'node:util'
 
 const baselinePath = 'scripts/example-quality.json'
-const current = {}
-for (const file of readdirSync('examples')
-  .filter((file) => file.endsWith('.yaml'))
-  .sort()) {
-  const report = JSON.parse(
-    execFileSync(
-      process.execPath,
-      ['packages/cli/dist/cli.mjs', `examples/${file}`, '--diagnostics', '-'],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
-    ),
+const exec = promisify(execFile)
+
+async function warnings(file) {
+  const { stdout } = await exec(
+    process.execPath,
+    ['packages/cli/dist/cli.mjs', `examples/${file}`, '--diagnostics', '-'],
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   )
   const counts = new Map()
-  for (const warning of report.diagnostics.filter((item) => item.severity === 'warning')) {
+  for (const warning of JSON.parse(stdout).diagnostics.filter(
+    (item) => item.severity === 'warning',
+  )) {
     const elements = warning.elements.map(({ kind, id }) => `${kind}:${id}`).sort()
     const key = [warning.code, ...elements].join(' ')
     counts.set(key, (counts.get(key) ?? 0) + 1)
   }
-  current[file] = Object.fromEntries([...counts].sort(([a], [b]) => a.localeCompare(b, 'en')))
+  return Object.fromEntries([...counts].sort(([a], [b]) => a.localeCompare(b, 'en')))
 }
+
+const files = readdirSync('examples')
+  .filter((file) => file.endsWith('.yaml'))
+  .sort()
+// Keys are laid down first so the baseline keeps file order whichever render ends first.
+const current = Object.fromEntries(files.map((file) => [file, {}]))
+const queue = [...files]
+await Promise.all(
+  Array.from({ length: Math.min(6, availableParallelism()) }, async () => {
+    for (let file = queue.shift(); file; file = queue.shift()) current[file] = await warnings(file)
+  }),
+)
 
 if (process.argv.includes('--update')) {
   writeFileSync(baselinePath, JSON.stringify(current, null, 2) + '\n')
